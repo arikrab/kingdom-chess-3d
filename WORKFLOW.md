@@ -1,0 +1,133 @@
+# Kingdoms — Workflow & Build Guide
+
+Multi-platform Cube Chess. Six 8×8 "Kingdom" boards on the faces of a cube.
+This file is the operational single source of truth for how work is broken down,
+who does it, which skills they load, where the User QA gates are, and what was
+committed.
+
+---
+
+## 1. Hard Gate (read first)
+
+> **NO gameplay work** (move execution, piece rules, cooldowns, turn cycles,
+> win/tie-breaker logic, interactive match flow) may start until a **visible
+> rotatable CSS 3D cube** with 2D 8×8 boards renders in the app and **passes
+> User QA**.
+
+The gate lives in the task sequence (§3), the skills
+(`git-checkpoint-workflow`, `css3d-board-ui`), and the commit checkpoints (§5).
+
+---
+
+## 2. Roles, models & skills
+
+| Role | Model profile | Skills loaded | Owns |
+|---|---|---|---|
+| Planner/Architect (`lead`) | reasoning | `cube-topology-rules`, `git-checkpoint-workflow` | plan, topology design, review, QA gate decisions |
+| Engine Coder | DeepSeek execution | `pure-ts-engine-guardrails`, `cube-topology-rules`, `vitest-verification-gate` | `src/engine` implementation |
+| Test/QA Verifier | DeepSeek execution | `vitest-verification-gate`, `cube-topology-rules`, `pure-ts-engine-guardrails` | tests + gates |
+| CSS 3D/UI Builder | DeepSeek execution | `css3d-board-ui`, `git-checkpoint-workflow` | `src/ui/cube` |
+
+Skills live in `.agents/skills/<name>/SKILL.md`.
+
+---
+
+## 3. Task & function breakdown
+
+Each batch follows the **verify loop** (§4). Status: `[ ]` pending, `[x]` done,
+`[GATE]` awaiting User QA.
+
+### Phase 0 — Scaffold  `[x]`
+| Task | Module | In → Out | Acceptance | Role |
+|---|---|---|---|---|
+| git init, npm, strict TS, Vite, Vitest | `package.json`, `tsconfig*.json`, `vite/vitest.config.ts`, `.gitignore`, `index.html` | — → runnable workspace | `npm run typecheck` + `npm test` green | Planner + Engine Coder |
+
+### Phase 1 — Docs & skills  `[x]`
+| Task | Module | In → Out | Acceptance | Role |
+|---|---|---|---|---|
+| workflow/plan/docs | `WORKFLOW.md`, `PLAN.md`, `docs/*.md` | plan → files | files match plan | Planner |
+| 5 agent skills | `.agents/skills/*/SKILL.md` | §2 → skills | skills load in DSH | Planner |
+
+### Phase 2 — Pure cube engine  `[ ]`
+| Task | Module | In → Out | Acceptance | Role |
+|---|---|---|---|---|
+| types | `src/engine/types.ts` | — → `FaceId`, `Direction`, `Vec3`, `Square`, `FaceOrientation`, `EdgeTransition`, `Topology`, `SnapRotation` | strict types, no DOM | Engine Coder |
+| face orientations | `src/engine/cube/faces.ts` | types → `FACE_ORIENTATIONS` | `right×up===normal` per face | Engine Coder |
+| transitions | `src/engine/cube/transitions.ts` | faces → 24 cardinal + 48 diagonal + corner block | matches table; corners null | Engine Coder |
+| rotation | `src/engine/cube/rotation.ts` | faces → snap table | snap maps face normal to +z | Engine Coder |
+| tests | `*.test.ts` | engine → suite | §4 required suites green | QA Verifier |
+
+### Phase 3 — CSS 3D cube UI  `[ ]`
+| Task | Module | In → Out | Acceptance | Role |
+|---|---|---|---|---|
+| cube scene | `src/ui/cube/CubeScene.ts` + `cube.css` | faces → 6 positioned boards | preserve-3d cube renders | UI Builder |
+| face board | `src/ui/cube/FaceBoard.ts` + `board/BoardGrid.ts` | — → 8×8 grid + label | crisp 8×8 per face | UI Builder |
+| controls | `src/ui/cube/CubeControls.ts` | snap table → drag/snap/focus | rotate + snap works (desktop+touch) | UI Builder |
+| boot | `src/ui/main.ts` | scene+controls → app | cube shows in browser | UI Builder |
+
+### Phase 4 — USER QA  `[GATE]`
+User verifies: cube is **visible**, **rotatable** (drag), and faces **snap/focus**
+cleanly. Record sign-off, then (and only then) open gameplay phases.
+
+### Phase 5+ — Gameplay (DEFERRED — guidelines only)
+Pure engine gameplay (`game/types.ts`, board, movegen, capture/win, cooldown,
+lock rule, tie-breaker, turn cycle, serialize + full test-first suites) →
+2D gameplay UI (piece sprites, select/move highlights, cross-face moves, HUD) →
+mode select / cooldown HUD / save-load → Capacitor/Tauri hardening.
+**Reopen at Phase 5:** the king/kingdom distribution question (how "4 of 6" and
+"3-3" stay reachable) — see `docs/rules.md`.
+
+---
+
+## 4. Verify loop (per batch)
+
+1. Load relevant skill(s) from §2.
+2. Implement the batch.
+3. `npm run typecheck` — green.
+4. `npm test` — green (engine batches).
+5. Stop at User QA gates when required.
+6. Fix failures (never skip/only/silence tests).
+7. Update status here + commit (§5).
+8. Advance.
+
+---
+
+## 5. Git commit log / checkpoints
+
+| # | Commit message | Verified by | Status |
+|---|---|---|---|
+| 1 | `chore: scaffold strict TS + Vite + Vitest workspace` | tsc + vitest | [x] |
+| 2 | `docs: add workflow, plan, topology/rules/architecture docs and agent skills` | files present | [ ] |
+| 3 | `feat(engine): cube face orientations + edge transitions` | tsc + vitest | [ ] |
+| 4 | `test(engine): edge-wrap + rotation round-trip + corner-block tests` | vitest | [ ] |
+| 5 | `feat(ui): render rotatable CSS 3D cube with 6 empty 8x8 boards` | visual + tsc | [ ] |
+| 6 | `feat(ui): drag-to-rotate + face snap/focus controls` | visual + tsc | [ ] |
+| 7 | `chore(qa): USER QA GATE — visible rotatable cube sign-off` | User sign-off | [ ] |
+
+Post-gate gameplay commits are appended here once Phase 5 begins.
+
+---
+
+## 6. Version diff / what changed
+
+| Version | Change | Why |
+|---|---|---|
+| v0.1 | Scaffold: strict TS + Vite + Vitest, npm (no pnpm available in env) | reproducible, testable base |
+| v0.2 | Docs + 5 agent skills | context-light handoff for DeepSeek batches |
+| v0.3 | Pure cube engine + topology tests (planned) | test the geometry before any UI |
+| v0.4 | CSS 3D cube + controls (planned) | the hard-gate deliverable |
+| v0.5 | User QA sign-off (planned) | unlocks gameplay |
+
+**Design decisions (changelog):**
+- **2D boards on a CSS 3D cube, not WebGL/Three.js** — portability (Capacitor/
+  Tauri), no GPU/dependency burden, 2D piece art reuses standard chess assets.
+- **User QA gate before gameplay** — validate the core visual interaction before
+  building rules on top of it; reduces rework risk.
+- **Pure engine (zero DOM)** — testability under `node`, portability, and
+  JSON-serializable state for context-light session resets.
+- **Direction rotation is non-identity across 90° edges** — derived from
+  right-handed face orientations to preserve straight-line continuity (see
+  `docs/topology.md`); the transition table, not per-piece code, owns this.
+- **King capture / `homeKingdomId` / 3-3 sudden death documented as GUIDELINES,
+  deferred** — per user direction, the cube engine/UI comes first; rules are
+  finalized in Phase 5.

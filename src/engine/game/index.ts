@@ -18,3 +18,9 @@ export { getPiece, parseSquareKey, squareKey, withPiece, withoutSquare } from '.
 export { advanceTurn, otherPlayer } from './turn';
 export { GAME_STATE_VERSION, deserializeGameState, serializeGameState } from './serialize';
 export { createBlankGameState, createBlankKingdoms } from './state';
+export { canCrossBoundary, kingdomUnlocked, stepSquare } from './movement';
+export { applyMove } from './apply-move';
+export type { MoveOutcome } from './apply-move';
+export { addCooldown, advanceCooldowns, cooldownFor, isOnCooldown } from './cooldown';
+export { resolveTieBreaker } from './tie-breaker';
+export type { TieBreakerInput, TieBreakerResult } from './tie-breaker';

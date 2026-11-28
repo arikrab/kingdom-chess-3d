@@ -1,0 +1,76 @@
+import { describe, expect, it } from 'vitest';
+import { applyMove } from './apply-move';
+import { squareKey, withPiece } from './board';
+import { createBlankGameState } from './state';
+import type { GameState, Piece } from './types';
+
+const whiteRook: Piece = { id: 'wr', type: 'rook', owner: 'white', originKingdomId: 'north' };
+const blackPawn: Piece = { id: 'bp', type: 'pawn', owner: 'black', originKingdomId: 'south' };
+
+function stateWith(pieces: ReadonlyArray<[Parameters<typeof withPiece>[1], Piece]>): GameState {
+  let state = createBlankGameState();
+  let board = state.board;
+  for (const [square, piece] of pieces) board = withPiece(board, square, piece);
+  state = { ...state, board, status: 'PLAYING' };
+  return state;
+}
+
+describe('applyMove', () => {
+  it('moves a piece, records it, bumps movesMade and advances the turn', () => {
+    const state = stateWith([[{ face: 'north', row: 3, col: 0 }, whiteRook]]);
+    const { state: next, captured } = applyMove(
+      state,
+      { pieceId: 'wr', from: { face: 'north', row: 3, col: 0 }, to: { face: 'north', row: 3, col: 3 }, crossesFace: false },
+    );
+
+    expect(captured).toBeNull();
+    expect(next.board[squareKey({ face: 'north', row: 3, col: 0 })]).toBeUndefined();
+    expect(next.board[squareKey({ face: 'north', row: 3, col: 3 })]).toEqual(whiteRook);
+    expect(next.kingdoms.north.movesMade).toBe(1);
+    expect(next.moveHistory).toHaveLength(1);
+    expect(next.activePlayer).toBe('black');
+  });
+
+  it('captures an enemy piece', () => {
+    const state = stateWith([
+      [{ face: 'north', row: 0, col: 0 }, whiteRook],
+      [{ face: 'north', row: 0, col: 3 }, blackPawn],
+    ]);
+    const { state: next, captured } = applyMove(
+      state,
+      { pieceId: 'wr', from: { face: 'north', row: 0, col: 0 }, to: { face: 'north', row: 0, col: 3 }, crossesFace: false },
+    );
+
+    expect(captured).toEqual(blackPawn);
+    expect(next.board[squareKey({ face: 'north', row: 0, col: 3 })]).toEqual(whiteRook);
+    expect(next.moveHistory[0]?.capturedPieceId).toBe('bp');
+  });
+
+  it('allows a cross-face move and marks crossesFace', () => {
+    const state = stateWith([[{ face: 'north', row: 3, col: 7 }, whiteRook]]);
+    const { state: next } = applyMove(
+      state,
+      { pieceId: 'wr', from: { face: 'north', row: 3, col: 7 }, to: { face: 'east', row: 3, col: 0 }, crossesFace: true },
+    );
+
+    expect(next.board[squareKey({ face: 'north', row: 3, col: 7 })]).toBeUndefined();
+    expect(next.board[squareKey({ face: 'east', row: 3, col: 0 })]).toEqual(whiteRook);
+    expect(next.moveHistory[0]?.crossesFace).toBe(true);
+    expect(next.kingdoms.east.movesMade).toBe(1);
+  });
+
+  it('rejects capturing your own piece', () => {
+    const state = stateWith([
+      [{ face: 'north', row: 0, col: 0 }, whiteRook],
+      [{ face: 'north', row: 0, col: 1 }, { ...whiteRook, id: 'wr2' }],
+    ]);
+    expect(() =>
+      applyMove(state, {
+        pieceId: 'wr',
+        from: { face: 'north', row: 0, col: 0 },
+        to: { face: 'north', row: 0, col: 1 },
+        crossesFace: false,
+      }),
+    ).toThrow();
+  });
+});

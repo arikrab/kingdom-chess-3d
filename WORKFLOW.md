@@ -48,7 +48,12 @@ Each batch follows the **verify loop** (§4). Status: `[ ]` pending, `[x]` done,
 | workflow/plan/docs | `WORKFLOW.md`, `PLAN.md`, `docs/*.md` | plan → files | files match plan | Planner |
 | 5 agent skills | `.agents/skills/*/SKILL.md` | §2 → skills | skills load in DSH | Planner |
 
-### Phase 2 — Pure cube engine  `[ ]`
+### Phase 2 — Pure cube engine  `[x]`
+> Scope note: Phase 2 delivers the 24 **cardinal** edge transitions + snap
+> rotation for the cube. Diagonal transitions and 8-corner diagonal blocking are
+> **movement rules**, deferred to Phase 5 (gameplay) per the "cube engine/UI
+> first" direction. The `DiagonalDirection`/`AnyDirection` types are already
+> reserved for that phase.
 | Task | Module | In → Out | Acceptance | Role |
 |---|---|---|---|---|
 | types | `src/engine/types.ts` | — → `FaceId`, `Direction`, `Vec3`, `Square`, `FaceOrientation`, `EdgeTransition`, `Topology`, `SnapRotation` | strict types, no DOM | Engine Coder |
@@ -98,8 +103,8 @@ mode select / cooldown HUD / save-load → Capacitor/Tauri hardening.
 |---|---|---|---|
 | 1 | `chore: scaffold strict TS + Vite + Vitest workspace` | tsc + vitest | [x] |
 | 2 | `docs: add workflow, plan, topology/rules/architecture docs and agent skills` | files present | [ ] |
-| 3 | `feat(engine): cube face orientations + edge transitions` | tsc + vitest | [ ] |
-| 4 | `test(engine): edge-wrap + rotation round-trip + corner-block tests` | vitest | [ ] |
+| 3 | `feat(engine): cube face orientations + edge transitions` | tsc + vitest | [x] |
+| 4 | `test(engine): edge-wrap + rotation round-trip tests` | vitest | [x] |
 | 5 | `feat(ui): render rotatable CSS 3D cube with 6 empty 8x8 boards` | visual + tsc | [ ] |
 | 6 | `feat(ui): drag-to-rotate + face snap/focus controls` | visual + tsc | [ ] |
 | 7 | `chore(qa): USER QA GATE — visible rotatable cube sign-off` | User sign-off | [ ] |
@@ -131,3 +136,6 @@ Post-gate gameplay commits are appended here once Phase 5 begins.
 - **King capture / `homeKingdomId` / 3-3 sudden death documented as GUIDELINES,
   deferred** — per user direction, the cube engine/UI comes first; rules are
   finalized in Phase 5.
+- **Diagonal edge transitions + corner blocking deferred to Phase 5** — they are
+  piece-movement rules, not cube structure; the current milestone only needs the
+  24 cardinal edges + snap rotation for the rotatable cube.

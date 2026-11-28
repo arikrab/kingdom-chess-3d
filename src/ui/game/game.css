@@ -98,3 +98,37 @@
 .move-log-list li {
   line-height: 1.3;
 }
+
+/* Knight edge-entry unlock counter on the Top/Bottom kingdoms */
+.kingdom-unlock {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  gap: 0.3em;
+  padding: 0.18em 0.75em;
+  border-radius: 999px;
+  background: rgba(8, 14, 26, 0.78);
+  border: 1px solid rgba(140, 190, 255, 0.45);
+  color: #cfe0ff;
+  font-size: calc(var(--face-size) / 8 * 0.26);
+  line-height: 1.4;
+  z-index: 3;
+  pointer-events: none;
+  white-space: nowrap;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+
+.kingdom-unlock.is-unlocked {
+  border-color: rgba(90, 230, 150, 0.8);
+  background: rgba(8, 38, 22, 0.82);
+  color: #a9ffcb;
+  box-shadow: 0 0 12px rgba(90, 230, 150, 0.35);
+}
+
+.kingdom-unlock-icon {
+  font-size: 1.15em;
+  line-height: 1;
+}

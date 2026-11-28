@@ -2,7 +2,9 @@ import {
   applyMove,
   generateMoves,
   isFaceId,
+  pliesPlayed,
   squareKey,
+  TOP_BOTTOM_KNIGHT_UNLOCK_PLIES,
 } from '../../engine';
 import type { FaceId, GameConfig, GameState, Move, Piece, PieceType, Square } from '../../engine';
 
@@ -103,6 +105,36 @@ export function createGameController(options: {
     }
   }
 
+  /**
+   * Knight edge-entry unlock counter on the Top and Bottom kingdoms: shows how
+   * many plies (White/Black turns) have elapsed against the 20-ply threshold,
+   * so it is clear when Knights may enter the edge ranks instead of only the
+   * middle ranks.
+   */
+  function renderUnlockCounters(): void {
+    for (const el of cube.querySelectorAll('.kingdom-unlock')) el.remove();
+    const plies = pliesPlayed(state);
+    const clamped = Math.min(plies, TOP_BOTTOM_KNIGHT_UNLOCK_PLIES);
+    const unlocked = plies >= TOP_BOTTOM_KNIGHT_UNLOCK_PLIES;
+    for (const face of ['top', 'bottom'] as const) {
+      const host = cube.querySelector<HTMLElement>(`.face[data-face="${face}"]`);
+      if (!host) continue;
+      const badge = document.createElement('div');
+      badge.className = `kingdom-unlock${unlocked ? ' is-unlocked' : ''}`;
+      const icon = document.createElement('span');
+      icon.className = 'kingdom-unlock-icon';
+      icon.textContent = '♞';
+      const count = document.createElement('span');
+      count.className = 'kingdom-unlock-count';
+      count.textContent = unlocked ? 'edge open' : `${clamped}/${TOP_BOTTOM_KNIGHT_UNLOCK_PLIES}`;
+      badge.append(icon, count);
+      badge.title = unlocked
+        ? 'Knights may enter the edge ranks (1–2 / 7–8)'
+        : `Knights may only enter the middle ranks (4–6) — ${TOP_BOTTOM_KNIGHT_UNLOCK_PLIES - plies} turns until edge entry`;
+      host.appendChild(badge);
+    }
+  }
+
   function highlight(): void {
     clearHighlights();
     if (selected) squareEl(selected)?.classList.add('is-selected');
@@ -130,6 +162,7 @@ export function createGameController(options: {
       selected = null;
       legalMoves = [];
       renderPieces();
+      renderUnlockCounters();
       highlight();
       appendLog(movingPiece, move, captured);
       return;
@@ -149,6 +182,7 @@ export function createGameController(options: {
   }
 
   renderPieces();
+  renderUnlockCounters();
   highlight();
 
   return {

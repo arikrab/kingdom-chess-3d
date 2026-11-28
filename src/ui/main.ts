@@ -4,8 +4,10 @@ import { createCubeControls } from './cube/CubeControls';
 import { createCubeScene } from './cube/CubeScene';
 import { createDemoGame } from './game/demo';
 import { createGameController } from './game/GameController';
+import { createMenu } from './menu';
 import './cube/cube.css';
 import './game/game.css';
+import './menu.css';
 
 const app = document.getElementById('app');
 if (!app) {
@@ -15,10 +17,11 @@ if (!app) {
 const scene = createCubeScene();
 app.appendChild(scene.scene);
 
+const config = { ...DEFAULT_CONFIG, lockRuleEnabled: false };
 const game = createGameController({
   cube: scene.cube,
   // Lock rule off for the demo so cross-board moves are immediately visible.
-  config: { ...DEFAULT_CONFIG, lockRuleEnabled: false },
+  config,
   state: createDemoGame(),
 });
 app.appendChild(game.element);
@@ -30,12 +33,29 @@ const controls = createCubeControls({
 });
 app.appendChild(controls.hud);
 
+const menu = createMenu({
+  game,
+  config,
+  snapTo: (face) => controls.snapTo(face),
+  resetView: () => controls.resetView(),
+  newGame: () => game.loadState(createDemoGame()),
+});
+app.appendChild(menu.element);
+
 function isFaceId(value: string | null): value is FaceId {
   return value !== null && (FACE_IDS as readonly string[]).includes(value);
 }
 
-// QA helper: `?face=east` snaps the cube to a face on load.
-const faceParam = new URLSearchParams(window.location.search).get('face');
+// QA helpers: `?face=east` snaps the cube to a face on load; `?menu=0` skips the
+// start menu so the board can be captured directly.
+const params = new URLSearchParams(window.location.search);
+const faceParam = params.get('face');
 if (isFaceId(faceParam)) {
   controls.snapTo(faceParam);
+}
+const skipMenu = faceParam !== null || params.get('menu') === '0';
+if (skipMenu) {
+  menu.hide();
+} else {
+  menu.show();
 }

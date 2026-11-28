@@ -38,6 +38,11 @@ function label(square: Square): string {
 export interface GameController {
   readonly element: HTMLElement;
   onTap(square: Square): void;
+  getState(): GameState;
+  /** Replace the whole position (used by the rule-test runner). */
+  loadState(next: GameState): void;
+  /** Apply an already-legal move and refresh the UI (used by the test runner). */
+  playMove(move: Move): void;
   dispose(): void;
 }
 
@@ -159,19 +164,23 @@ export function createGameController(options: {
     list.appendChild(item);
   }
 
+  function applyAndRender(move: Move): void {
+    const movingPiece = state.board[squareKey(move.from)];
+    if (!movingPiece) return;
+    const captured = state.board[squareKey(move.to)] !== undefined || move.enPassant === true;
+    state = applyMove(state, move, config).state;
+    selected = null;
+    legalMoves = [];
+    renderPieces();
+    renderUnlockCounters();
+    highlight();
+    appendLog(movingPiece, move, captured);
+  }
+
   function onTap(square: Square): void {
     const move = legalMoves.find((m) => sameSquare(m.to, square));
     if (move) {
-      const movingPiece = state.board[squareKey(move.from)];
-      if (!movingPiece) return;
-      const captured = state.board[squareKey(move.to)] !== undefined;
-      state = applyMove(state, move, config).state;
-      selected = null;
-      legalMoves = [];
-      renderPieces();
-      renderUnlockCounters();
-      highlight();
-      appendLog(movingPiece, move, captured);
+      applyAndRender(move);
       return;
     }
 
@@ -195,6 +204,17 @@ export function createGameController(options: {
   return {
     element,
     onTap,
+    getState: () => state,
+    loadState: (next: GameState) => {
+      state = next;
+      selected = null;
+      legalMoves = [];
+      list.replaceChildren();
+      renderPieces();
+      renderUnlockCounters();
+      highlight();
+    },
+    playMove: (move: Move) => applyAndRender(move),
     dispose: () => {
       /* no listeners outside this module */
     },

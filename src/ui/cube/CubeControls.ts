@@ -214,6 +214,8 @@ export interface CubeControlsOptions {
 export interface CubeControls {
   readonly hud: HTMLElement;
   snapTo(face: FaceId): void;
+  /** Return to the angled 3D "home" view. */
+  resetView(): void;
   dispose(): void;
 }
 
@@ -665,6 +667,7 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
   return {
     hud,
     snapTo,
+    resetView: showHome,
     dispose: () => {
       setAutoRotate(false);
       scene.removeEventListener('pointerdown', onPointerDown);

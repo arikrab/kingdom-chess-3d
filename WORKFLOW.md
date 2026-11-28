@@ -115,6 +115,7 @@ mode select / cooldown HUD / save-load → Capacitor/Tauri hardening.
 | 10 | `feat(ui): arrows at board sides; Z-rotate buttons on top diagonals` | tsc + vitest + CDP + mobile | [x] |
 | 11 | `feat(ui): screen-space matrix rotation (no inverted controls); arrow sliders; Shift+mouse rotate` | tsc + vitest + CDP | [x] |
 | 12 | `fix(ui): Shift + mouse/drag rotates on Z (board roll)` | tsc + vitest + CDP | [x] |
+| 13 | `feat(ui): double-click on arrows/rotate = 90° (tap stays 15°)` | tsc + vitest + CDP | [x] |
 
 Post-gate gameplay commits are appended here once Phase 5 begins.
 
@@ -135,6 +136,7 @@ Post-gate gameplay commits are appended here once Phase 5 begins.
 | v0.9 | Up/down/left/right arrows at the four sides; board-Z rotate buttons on the top diagonals | layout per user diagram: rotate on top diagonals, arrows on sides |
 | v0.10 | Orientation is a 3x3 matrix; every rotation premultiplies a fixed screen axis (fixes inverted controls). Arrow buttons are drag sliders (tap = 15°). Shift + mouse-move rotates. | rotating the cube inverted the controls; arrows should scrub like sliders; Shift+mouse rotate |
 | v0.11 | Shift + mouse / Shift + drag now rolls on the Z axis (front face fixed, top face rotates) instead of X/Y orbit | user: shift+rotation is z rotate |
+| v0.12 | Double-click an arrow/rotate button = 90° whole-face turn (single tap still 15°, drag still a slider) | user: double-click rotates 90° |
 
 **Design decisions (changelog):**
 - **2D boards on a CSS 3D cube, not WebGL/Three.js** — portability (Capacitor/

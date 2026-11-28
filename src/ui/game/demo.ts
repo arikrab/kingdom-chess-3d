@@ -26,12 +26,19 @@ const BACK_RANK: readonly PieceType[] = [
   'rook',
 ];
 
-const BELT_FACES: readonly FaceId[] = ['north', 'south', 'east', 'west'];
+const ALL_FACES: readonly FaceId[] = [
+  'north',
+  'south',
+  'east',
+  'west',
+  'top',
+  'bottom',
+];
 
 /**
- * Starting position for the N/S/E/W belt: every belt kingdom holds a full chess
- * set — White on the bottom two ranks, Black on the top two — so each face is a
- * standard chess starting position with both colours.
+ * Starting position for the cube: every kingdom holds a full chess set — White
+ * on the top two ranks, Black on the bottom two — so each face is a standard
+ * chess starting position with both colours.
  */
 export function createDemoGame(): GameState {
   const base = createBlankGameState('DRAW');
@@ -40,7 +47,7 @@ export function createDemoGame(): GameState {
     board[squareKey({ face, row, col })] = piece;
   };
 
-  for (const face of BELT_FACES) {
+  for (const face of ALL_FACES) {
     for (let col = 0; col < 8; col += 1) {
       const type = BACK_RANK[col];
       if (type !== undefined) {

@@ -6,3 +6,28 @@
  * `node` environment.
  */
 export const ENGINE_VERSION = '0.1.0' as const;
+
+export type {
+  AnyDirection,
+  DiagonalDirection,
+  Direction,
+  Edge,
+  EdgeTransition,
+  FaceId,
+  FaceOrientation,
+  Square,
+  StepResult,
+  Vec3,
+} from './types';
+export { FACE_IDS } from './types';
+export { FACE_ORIENTATIONS } from './cube/faces';
+export {
+  CARDINAL_TRANSITIONS,
+  DIRECTIONS,
+  getAdjacentFaces,
+  oppositeDirection,
+  oppositeFace,
+  stepCardinal,
+} from './cube/transitions';
+export type { CubeRotation } from './cube/rotation';
+export { SNAP_ROTATIONS, facePlacement } from './cube/rotation';

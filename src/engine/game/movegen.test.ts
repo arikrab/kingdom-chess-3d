@@ -1,0 +1,144 @@
+import { describe, expect, it } from 'vitest';
+import type { FaceId, Square } from '../types';
+import { addCooldown } from './cooldown';
+import { squareKey, withPiece } from './board';
+import { DEFAULT_CONFIG } from './config';
+import { fromBelt, toBelt } from './belt';
+import { generateMoves } from './movegen';
+import { createBlankGameState } from './state';
+import type { GameState, Piece, PieceType } from './types';
+
+const OPEN = { ...DEFAULT_CONFIG, lockRuleEnabled: false };
+
+function piece(id: string, type: PieceType, owner: 'white' | 'black', origin: FaceId): Piece {
+  return { id, type, owner, originKingdomId: origin };
+}
+
+function stateWith(entries: ReadonlyArray<[Square, Piece]>): GameState {
+  let board = createBlankGameState().board;
+  for (const [square, p] of entries) board = withPiece(board, square, p);
+  const base = createBlankGameState();
+  return { ...base, board, status: 'PLAYING' };
+}
+
+function dests(state: GameState, from: Square, open = OPEN): Set<string> {
+  return new Set(generateMoves(state, from, open).map((m) => squareKey(m.to)));
+}
+
+describe('belt coordinates', () => {
+  it('round-trips every belt square', () => {
+    const square: Square = { face: 'south', row: 5, col: 3 };
+    expect(fromBelt(toBelt(square)!)).toEqual(square);
+  });
+
+  it('maps the ring order north -> east -> south -> west', () => {
+    expect(toBelt({ face: 'north', row: 0, col: 0 })!.col).toBe(0);
+    expect(toBelt({ face: 'east', row: 0, col: 0 })!.col).toBe(8);
+    expect(toBelt({ face: 'south', row: 0, col: 0 })!.col).toBe(16);
+    expect(toBelt({ face: 'west', row: 0, col: 0 })!.col).toBe(24);
+  });
+});
+
+describe('rook (extends across the ring)', () => {
+  const from: Square = { face: 'north', row: 4, col: 4 };
+
+  it('slides horizontally across all four kingdoms', () => {
+    const d = dests(stateWith([[from, piece('r', 'rook', 'white', 'north')]]), from);
+    expect(d.has(squareKey({ face: 'east', row: 4, col: 0 }))).toBe(true);
+    expect(d.has(squareKey({ face: 'south', row: 4, col: 0 }))).toBe(true);
+    expect(d.has(squareKey({ face: 'west', row: 4, col: 7 }))).toBe(true);
+  });
+
+  it('slides vertically but is walled by Top/Bottom rims', () => {
+    const d = dests(stateWith([[from, piece('r', 'rook', 'white', 'north')]]), from);
+    expect(d.has(squareKey({ face: 'north', row: 0, col: 4 }))).toBe(true);
+    expect(d.has(squareKey({ face: 'north', row: 7, col: 4 }))).toBe(true);
+    expect([...d].some((k) => k.startsWith('top:'))).toBe(false);
+  });
+
+  it('cannot land on its own piece (but may go around the ring the other way)', () => {
+    const d = dests(
+      stateWith([
+        [from, piece('r', 'rook', 'white', 'north')],
+        [{ face: 'north', row: 4, col: 6 }, piece('p', 'pawn', 'white', 'north')],
+      ]),
+      from,
+    );
+    expect(d.has(squareKey({ face: 'north', row: 4, col: 5 }))).toBe(true);
+    expect(d.has(squareKey({ face: 'north', row: 4, col: 6 }))).toBe(false);
+    // The ring lets the rook approach col 7 from the other direction.
+    expect(d.has(squareKey({ face: 'north', row: 4, col: 7 }))).toBe(true);
+  });
+});
+
+describe('bishop (same colour, across kingdoms)', () => {
+  it('keeps its square colour even when wrapping', () => {
+    const from: Square = { face: 'north', row: 4, col: 4 };
+    const moves = generateMoves(stateWith([[from, piece('b', 'bishop', 'white', 'north')]]), from, OPEN);
+    const fromBeltSq = toBelt(from)!;
+    const parity = (fromBeltSq.row + fromBeltSq.col) % 2;
+    expect(moves.length).toBeGreaterThan(0);
+    for (const m of moves) {
+      const b = toBelt(m.to)!;
+      expect((b.row + b.col) % 2).toBe(parity);
+    }
+  });
+});
+
+describe('knight (L-shape slides across the seam)', () => {
+  it('wraps a +1/+2 jump onto the next kingdom', () => {
+    const from: Square = { face: 'north', row: 0, col: 6 };
+    const d = dests(stateWith([[from, piece('n', 'knight', 'white', 'north')]]), from);
+    expect(d.has(squareKey({ face: 'east', row: 1, col: 0 }))).toBe(true);
+  });
+});
+
+describe('king (single steps wrap around the seam)', () => {
+  it('has 8 neighbours and wraps left onto west', () => {
+    const from: Square = { face: 'north', row: 4, col: 0 };
+    const d = dests(stateWith([[from, piece('k', 'king', 'white', 'north')]]), from);
+    expect(d.size).toBe(8);
+    expect(d.has(squareKey({ face: 'west', row: 4, col: 7 }))).toBe(true);
+  });
+});
+
+describe('pawn', () => {
+  it('advances one and two squares from its start rank', () => {
+    const from: Square = { face: 'north', row: 6, col: 4 };
+    const d = dests(stateWith([[from, piece('p', 'pawn', 'white', 'north')]]), from);
+    expect(d.has(squareKey({ face: 'north', row: 5, col: 4 }))).toBe(true);
+    expect(d.has(squareKey({ face: 'north', row: 4, col: 4 }))).toBe(true);
+  });
+
+  it('captures diagonally and can wrap onto the next kingdom', () => {
+    const from: Square = { face: 'north', row: 6, col: 7 };
+    const state = stateWith([
+      [from, piece('p', 'pawn', 'white', 'north')],
+      [{ face: 'east', row: 5, col: 0 }, piece('e', 'pawn', 'black', 'east')],
+    ]);
+    const d = dests(state, from);
+    expect(d.has(squareKey({ face: 'east', row: 5, col: 0 }))).toBe(true);
+  });
+
+  it('promotes on reaching the last rank', () => {
+    const from: Square = { face: 'north', row: 1, col: 4 };
+    const moves = generateMoves(stateWith([[from, piece('p', 'pawn', 'white', 'north')]]), from, OPEN);
+    const promo = moves.find((m) => m.to.row === 0 && m.to.face === 'north');
+    expect(promo?.promotion).toBe('queen');
+  });
+});
+
+describe('top/bottom kingdoms are ignored', () => {
+  it('generates no moves for a piece on Top', () => {
+    const from: Square = { face: 'top', row: 4, col: 4 };
+    expect(generateMoves(stateWith([[from, piece('q', 'queen', 'white', 'top')]]), from, OPEN)).toEqual([]);
+  });
+});
+
+describe('cooldown', () => {
+  it('a piece on cooldown cannot move', () => {
+    const from: Square = { face: 'north', row: 4, col: 4 };
+    const state = addCooldown(stateWith([[from, piece('r', 'rook', 'white', 'north')]]), ['r'], 5);
+    expect(generateMoves(state, from, OPEN)).toEqual([]);
+  });
+});

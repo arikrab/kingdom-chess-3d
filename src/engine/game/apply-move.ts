@@ -23,9 +23,11 @@ export function applyMove(state: GameState, move: Move, _config?: GameConfig): M
     throw new Error('Cannot capture your own piece');
   }
 
+  const placed: Piece = move.promotion !== undefined ? { ...piece, type: move.promotion } : piece;
+
   let board = withoutSquare(state.board, move.from);
   if (captured) board = withoutSquare(board, move.to);
-  board = withPiece(board, move.to, piece);
+  board = withPiece(board, move.to, placed);
 
   const destination = state.kingdoms[move.to.face];
   const kingdoms = { ...state.kingdoms };
@@ -40,6 +42,7 @@ export function applyMove(state: GameState, move: Move, _config?: GameConfig): M
     crossesFace: move.from.face !== move.to.face,
   };
   if (captured) record.capturedPieceId = captured.id;
+  if (move.promotion !== undefined) record.promotion = move.promotion;
 
   const next: GameState = {
     ...state,

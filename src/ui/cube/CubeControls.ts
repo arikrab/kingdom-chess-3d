@@ -266,7 +266,7 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
   const hint = document.createElement('div');
   hint.className = 'hint';
   hint.textContent =
-    'Drag board or Shift+mouse to rotate · arrow buttons are sliders (tap = 15°) · keys 1–6 snap';
+    'Drag board to rotate · Shift+drag / Shift+mouse = Z roll · arrow buttons are sliders (tap = 15°) · keys 1–6 snap';
 
   controls.append(faceRow, toggleRow, hint);
   hud.append(brand, status, dpad, controls);
@@ -402,8 +402,14 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
       const dy = event.clientY - lastY;
       lastX = event.clientX;
       lastY = event.clientY;
-      screenRotate('X', dy * DRAG_SENSITIVITY);
-      screenRotate('Y', dx * DRAG_SENSITIVITY);
+      activeFace = null;
+      if (event.shiftKey) {
+        // Shift + drag = roll the board in its own plane (Z axis).
+        screenRotate('Z', dx * DRAG_SENSITIVITY);
+      } else {
+        screenRotate('X', dy * DRAG_SENSITIVITY);
+        screenRotate('Y', dx * DRAG_SENSITIVITY);
+      }
       applyOrientation(false);
       return;
     }
@@ -418,14 +424,15 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
       return;
     }
 
+    // Shift + mouse movement (no click) = roll the board on Z.
     if (shiftLast) {
       const dx = event.clientX - shiftLast.x;
-      const dy = event.clientY - shiftLast.y;
-      activeFace = null;
-      setAutoRotate(false);
-      screenRotate('Y', dx * SHIFT_SENSITIVITY);
-      screenRotate('X', dy * SHIFT_SENSITIVITY);
-      applyOrientation(false);
+      if (dx !== 0) {
+        activeFace = null;
+        setAutoRotate(false);
+        screenRotate('Z', dx * SHIFT_SENSITIVITY);
+        applyOrientation(false);
+      }
     }
     shiftLast = { x: event.clientX, y: event.clientY };
   }

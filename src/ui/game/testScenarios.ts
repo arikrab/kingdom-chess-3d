@@ -47,6 +47,12 @@ const sq = (face: FaceId, row: number, col: number): Square => ({ face, row, col
  * Scripted rule demonstrations. Each scenario is loaded onto the cube and its
  * steps are auto-played one every 1.5 s so a rule can be watched by eye.
  */
+const enterTopState = position([{ face: 'north', row: 1, col: 0, type: 'queen', owner: 'black' }]);
+enterTopState.kingdoms.top.movesMade = 14;
+
+const enterBottomState = position([{ face: 'north', row: 6, col: 0, type: 'rook', owner: 'white' }]);
+enterBottomState.kingdoms.bottom.movesMade = 14;
+
 const knightEntryState = position([
   { face: 'north', row: 0, col: 3, type: 'knight', owner: 'black' },
 ]);
@@ -116,7 +122,7 @@ export const TEST_SCENARIOS: readonly TestScenario[] = [
     title: 'Enter the Top kingdom (own side)',
     description:
       "A Black Queen slides up through Black's own edge (rank 8) and continues onto the Top kingdom. Pieces may only enter Top/Bottom from their own starting side.",
-    state: position([{ face: 'north', row: 1, col: 0, type: 'queen', owner: 'black' }]),
+    state: enterTopState,
     snapFace: 'top',
     steps: [{ from: sq('north', 1, 0), to: sq('top', 3, 0) }],
   },
@@ -125,7 +131,7 @@ export const TEST_SCENARIOS: readonly TestScenario[] = [
     title: 'Enter the Bottom kingdom (own side)',
     description:
       "A White Rook slides down through White's own edge (rank 1) onto the Bottom kingdom.",
-    state: position([{ face: 'north', row: 6, col: 0, type: 'rook', owner: 'white' }]),
+    state: enterBottomState,
     snapFace: 'bottom',
     steps: [{ from: sq('north', 6, 0), to: sq('bottom', 3, 0) }],
   },

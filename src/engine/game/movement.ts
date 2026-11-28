@@ -73,5 +73,14 @@ export function canEnterTopBottom(state: GameState, piece: Piece, to: Square): b
     );
   }
   const ownSide = piece.owner === 'white' ? 'bottom' : 'top';
-  return to.face === ownSide;
+  if (to.face !== ownSide) return false;
+  // Before the Top/Bottom unlock a piece may only enter on its own starting
+  // side of that face (Black ranks 7-8 = rows 0-1, White ranks 1-2 = rows 6-7).
+  // This stops the opponent from crossing straight onto the far King's edge.
+  const boardMoves = state.kingdoms[to.face]?.movesMade ?? 0;
+  const unlocked =
+    boardMoves >= KNIGHT_EDGE_UNLOCK_BOARD_MOVES ||
+    pliesPlayed(state) >= KNIGHT_EDGE_UNLOCK_TOTAL_PLIES;
+  if (unlocked) return true;
+  return piece.owner === 'white' ? to.row >= 6 : to.row <= 1;
 }

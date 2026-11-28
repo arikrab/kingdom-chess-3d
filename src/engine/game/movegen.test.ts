@@ -245,18 +245,27 @@ describe('Top/Bottom movement', () => {
 });
 
 describe('Top/Bottom entry from the belt', () => {
-  it('lets a White Rook slide down into Bottom from its own side', () => {
+  it('lets a White Rook slide down into Bottom once the kingdom is unlocked', () => {
     const from: Square = { face: 'north', row: 6, col: 0 };
     const state = stateWith([[from, piece('rk', 'rook', 'white', 'north')]]);
+    state.kingdoms.bottom.movesMade = 14;
     const moves = generateMoves(state, from, OPEN);
     expect(moves.some((m) => m.to.face === 'bottom' && m.to.row === 3 && m.to.col === 0)).toBe(
       true,
     );
   });
 
-  it('lets a Black Queen slide up into Top from its own side', () => {
+  it('blocks a White Rook crossing onto the opponent side of Bottom before unlock', () => {
+    const from: Square = { face: 'north', row: 6, col: 0 };
+    const state = stateWith([[from, piece('rk', 'rook', 'white', 'north')]]);
+    const moves = generateMoves(state, from, OPEN);
+    expect(moves.some((m) => m.to.face === 'bottom')).toBe(false);
+  });
+
+  it('lets a Black Queen slide up into Top once the kingdom is unlocked', () => {
     const from: Square = { face: 'north', row: 1, col: 0 };
     const state = stateWith([[from, piece('q', 'queen', 'black', 'north')]]);
+    state.kingdoms.top.movesMade = 14;
     const moves = generateMoves(state, from, OPEN);
     expect(moves.some((m) => m.to.face === 'top' && m.to.row === 3 && m.to.col === 0)).toBe(true);
   });
@@ -327,5 +336,28 @@ describe('Top/Bottom backward-capture lock', () => {
     ]);
     const moves = generateMoves(state, rookFrom, OPEN);
     expect(moves.some((m) => m.to.face === 'south')).toBe(true);
+  });
+});
+
+describe('same-colour-side entry (reported King breach)', () => {
+  it('forbids the Black King Ne8 -> Te1 capture before the unlock', () => {
+    const from: Square = { face: 'north', row: 0, col: 4 };
+    const state = stateWith([
+      [from, piece('bk', 'king', 'black', 'north')],
+      [{ face: 'top', row: 7, col: 4 }, piece('wk', 'king', 'white', 'top')],
+    ]);
+    const moves = generateMoves(state, from, OPEN);
+    expect(moves.some((m) => m.to.face === 'top')).toBe(false);
+  });
+
+  it('lets the Black King enter the Top once the kingdom is unlocked', () => {
+    const from: Square = { face: 'north', row: 0, col: 4 };
+    const state = stateWith([
+      [from, piece('bk', 'king', 'black', 'north')],
+      [{ face: 'top', row: 7, col: 4 }, piece('wk', 'king', 'white', 'top')],
+    ]);
+    state.kingdoms.top.movesMade = 14;
+    const moves = generateMoves(state, from, OPEN);
+    expect(moves.some((m) => m.to.face === 'top')).toBe(true);
   });
 });

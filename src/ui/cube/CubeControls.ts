@@ -1,17 +1,25 @@
-import { FACE_IDS, FACE_ORIENTATIONS, SNAP_ROTATIONS } from '../../engine';
-import type { CubeRotation, FaceId, Vec3 } from '../../engine';
-import { viewRotationToCss } from './faceTransform';
-import type { ViewRotation } from './faceTransform';
+import { FACE_IDS, SNAP_ROTATIONS } from '../../engine';
+import type { FaceId, Vec3 } from '../../engine';
+
+/** 3×3 rotation matrix, row-major. */
+type Mat3 = readonly [
+  number, number, number,
+  number, number, number,
+  number, number, number,
+];
 
 const DEG = Math.PI / 180;
-const HOME_VIEW: ViewRotation = { rotateX: 22, rotateY: -36, rotateZ: 0 };
-const MIN_ZOOM = 0.55;
+
+/** Home view (CSS space): slightly tilted so three faces show. */
+const HOME_ORIENTATION: Mat3 = mat3FromEulerCss(-22, -36);
+
+const MIN_ZOOM = 0.6;
 const MAX_ZOOM = 1.8;
-const DRAG_SENSITIVITY = 0.35;
-const NUDGE = 15;
-const TURN = 90;
-/** Drag distance (px) past which a rotation-button drag becomes a 90° turn. */
-const DRAG_THRESHOLD = 10;
+const DRAG_SENSITIVITY = 0.35; // degrees per pixel for board drag
+const SHIFT_SENSITIVITY = 0.35; // degrees per pixel for Shift + mouse
+const SLIDER_SENSITIVITY = 0.6; // degrees per pixel for the arrow sliders
+const NUDGE = 15; // tap step on a rotation button
+const TAP_THRESHOLD = 3; // px of movement below which a press is a tap
 
 const FACE_LABELS = {
   north: 'North',
@@ -22,48 +30,119 @@ const FACE_LABELS = {
   bottom: 'Bottom',
 } as const satisfies Record<FaceId, string>;
 
+/**
+ * Face normals in CSS space (+x right, +y down, +z toward viewer). Used to work
+ * out which face points at the viewer / at the top of the screen.
+ */
+const CSS_FACE_NORMALS = {
+  north: { x: 0, y: 0, z: 1 },
+  south: { x: 0, y: 0, z: -1 },
+  east: { x: 1, y: 0, z: 0 },
+  west: { x: -1, y: 0, z: 0 },
+  top: { x: 0, y: -1, z: 0 },
+  bottom: { x: 0, y: 1, z: 0 },
+} as const satisfies Record<FaceId, Vec3>;
+
 const KEY_TO_FACE: Record<string, FaceId> = Object.fromEntries(
   FACE_IDS.map((face, index) => [String(index + 1), face] as const),
 );
 
-export interface CubeControlsOptions {
-  cube: HTMLElement;
-  scene: HTMLElement;
-  initialRotation?: ViewRotation;
+// ---------------------------------------------------------------------------
+// Matrix helpers
+// ---------------------------------------------------------------------------
+
+function mat3Mul(a: Mat3, b: Mat3): Mat3 {
+  const a00 = a[0];
+  const a01 = a[1];
+  const a02 = a[2];
+  const a10 = a[3];
+  const a11 = a[4];
+  const a12 = a[5];
+  const a20 = a[6];
+  const a21 = a[7];
+  const a22 = a[8];
+  const b00 = b[0];
+  const b01 = b[1];
+  const b02 = b[2];
+  const b10 = b[3];
+  const b11 = b[4];
+  const b12 = b[5];
+  const b20 = b[6];
+  const b21 = b[7];
+  const b22 = b[8];
+  return [
+    a00 * b00 + a01 * b10 + a02 * b20,
+    a00 * b01 + a01 * b11 + a02 * b21,
+    a00 * b02 + a01 * b12 + a02 * b22,
+    a10 * b00 + a11 * b10 + a12 * b20,
+    a10 * b01 + a11 * b11 + a12 * b21,
+    a10 * b02 + a11 * b12 + a12 * b22,
+    a20 * b00 + a21 * b10 + a22 * b20,
+    a20 * b01 + a21 * b11 + a22 * b21,
+    a20 * b02 + a21 * b12 + a22 * b22,
+  ];
 }
 
-export interface CubeControls {
-  readonly hud: HTMLElement;
-  setRotation(rotation: ViewRotation, animate: boolean): void;
-  snapTo(face: FaceId): void;
-  getRotation(): ViewRotation;
-  dispose(): void;
+function rotX(deg: number): Mat3 {
+  const r = deg * DEG;
+  const c = Math.cos(r);
+  const s = Math.sin(r);
+  return [1, 0, 0, 0, c, -s, 0, s, c];
 }
 
-function clamp(value: number, min: number, max: number): number {
-  return Math.min(max, Math.max(min, value));
+function rotY(deg: number): Mat3 {
+  const r = deg * DEG;
+  const c = Math.cos(r);
+  const s = Math.sin(r);
+  return [c, 0, s, 0, 1, 0, -s, 0, c];
 }
 
-/** Rotate a vector by the orbit part (X/Y) of a rotation. */
-function rotateVec(v: Vec3, rotation: CubeRotation): Vec3 {
-  const ry = rotation.rotateY * DEG;
-  const rx = rotation.rotateX * DEG;
-  const cosY = Math.cos(ry);
-  const sinY = Math.sin(ry);
-  const x1 = v.x * cosY + v.z * sinY;
-  const z1 = -v.x * sinY + v.z * cosY;
-  const y1 = v.y;
-  const cosX = Math.cos(rx);
-  const sinX = Math.sin(rx);
-  return { x: x1, y: y1 * cosX - z1 * sinX, z: y1 * sinX + z1 * cosX };
+function rotZ(deg: number): Mat3 {
+  const r = deg * DEG;
+  const c = Math.cos(r);
+  const s = Math.sin(r);
+  return [c, -s, 0, s, c, 0, 0, 0, 1];
 }
 
-/** The face whose normal most points at the viewer (Z roll does not change it). */
-function frontFaceId(rotation: CubeRotation): FaceId {
+function axisRotation(axis: 'X' | 'Y' | 'Z', deg: number): Mat3 {
+  if (axis === 'X') return rotX(deg);
+  if (axis === 'Y') return rotY(deg);
+  return rotZ(deg);
+}
+
+/** CSS-space orientation whose net rotation is rotateX(rx) rotateY(ry). */
+function mat3FromEulerCss(rx: number, ry: number): Mat3 {
+  return mat3Mul(rotX(rx), rotY(ry));
+}
+
+function mat3Apply(m: Mat3, v: Vec3): Vec3 {
+  const [a, b, c, d, e, f, g, h, i] = m;
+  return {
+    x: a * v.x + b * v.y + c * v.z,
+    y: d * v.x + e * v.y + f * v.z,
+    z: g * v.x + h * v.y + i * v.z,
+  };
+}
+
+/** Serialize a 3×3 rotation (+ uniform scale) as a CSS `matrix3d` string. */
+function mat3ToCss(m: Mat3, scale: number): string {
+  const [a, b, c, d, e, f, g, h, i] = m;
+  const s = scale;
+  // matrix3d is column-major.
+  return `matrix3d(${s * a},${s * d},${s * g},0, ${s * b},${s * e},${s * h},0, ${s * c},${s * f},${s * i},0, 0,0,0,1)`;
+}
+
+/** Orientation that brings a face flat-on to the viewer (CSS space). */
+function snapOrientation(face: FaceId): Mat3 {
+  const snap = SNAP_ROTATIONS[face];
+  return mat3FromEulerCss(-snap.rotateX, snap.rotateY);
+}
+
+function frontFaceId(orientation: Mat3): FaceId {
   let best: FaceId = 'north';
   let bestZ = -Infinity;
   for (const face of FACE_IDS) {
-    const z = rotateVec(FACE_ORIENTATIONS[face].normal, rotation).z;
+    const z = mat3Apply(orientation, CSS_FACE_NORMALS[face]).z;
     if (z > bestZ) {
       bestZ = z;
       best = face;
@@ -72,20 +151,62 @@ function frontFaceId(rotation: CubeRotation): FaceId {
   return best;
 }
 
+function topFaceId(orientation: Mat3): FaceId {
+  let best: FaceId = 'top';
+  let bestY = Infinity;
+  for (const face of FACE_IDS) {
+    const y = mat3Apply(orientation, CSS_FACE_NORMALS[face]).y;
+    if (y < bestY) {
+      bestY = y;
+      best = face;
+    }
+  }
+  return best;
+}
+
+// ---------------------------------------------------------------------------
+// Controls
+// ---------------------------------------------------------------------------
+
+/** A slider button: drag scrubs one axis; a tap nudges by NUDGE degrees. */
+interface SliderSpec {
+  readonly axis: 'X' | 'Y' | 'Z';
+  /** Drag component used by the slider. */
+  readonly dragAxis: 'dx' | 'dy';
+  /** Sign applied to drag movement. */
+  readonly dragSign: 1 | -1;
+  /** Rotation sign applied on a tap. */
+  readonly tapSign: 1 | -1;
+}
+
+export interface CubeControlsOptions {
+  cube: HTMLElement;
+  scene: HTMLElement;
+}
+
+export interface CubeControls {
+  readonly hud: HTMLElement;
+  snapTo(face: FaceId): void;
+  dispose(): void;
+}
+
 /**
- * Drag-to-rotate, wheel zoom, diagonal-corner rotation buttons (tap = small
- * step, drag = 90° whole-face), Z roll, snap/focus and the on-screen HUD.
- * Pitch is intentionally unclamped so vertical rotation can continue.
+ * Screen-space (matrix) cube orientation so controls never invert: every
+ * rotation is applied about a fixed screen axis, independent of the current
+ * orientation. Rotation buttons are drag sliders (tap = 15° nudge), the board
+ * can be dragged directly, and holding Shift + moving the mouse rotates.
  */
 export function createCubeControls(options: CubeControlsOptions): CubeControls {
   const { cube, scene } = options;
-  let rotation: ViewRotation = options.initialRotation ?? { ...HOME_VIEW };
+  let orientation: Mat3 = HOME_ORIENTATION;
   let zoom = 1;
   let autoRotate = false;
   let rafId: number | null = null;
   let dragging = false;
+  let sliderActive = false;
   let lastX = 0;
   let lastY = 0;
+  let shiftLast: { x: number; y: number } | null = null;
   let activeFace: FaceId | null = null;
 
   // ---- HUD ----
@@ -99,25 +220,24 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
   const status = document.createElement('div');
   status.className = 'status';
 
-  // Directional arrows sit at the four sides of the board (up top, down bottom,
-  // left/right on the sides). Board-Z "rotate" buttons sit on the top diagonals.
-  // Tap = NUDGE (15°); drag = TURN (90°).
+  // Arrows at the four sides of the board; "rotate" (Z) buttons on the top
+  // diagonals. All are drag sliders (tap = nudge).
   const dpad = document.createElement('div');
   dpad.className = 'dpad';
 
-  const upButton = makeDpadButton('up', '↑', 'Rotate up (tap = 15°, drag = 90°)');
-  bindStepButton(upButton, (amount) => rotateBy(amount, 0, 0));
-  const downButton = makeDpadButton('down', '↓', 'Rotate down (tap = 15°, drag = 90°)');
-  bindStepButton(downButton, (amount) => rotateBy(-amount, 0, 0));
-  const leftButton = makeDpadButton('left', '←', 'Rotate left (tap = 15°, drag = 90°)');
-  bindStepButton(leftButton, (amount) => rotateBy(0, amount, 0));
-  const rightButton = makeDpadButton('right', '→', 'Rotate right (tap = 15°, drag = 90°)');
-  bindStepButton(rightButton, (amount) => rotateBy(0, -amount, 0));
+  const upButton = makeDpadButton('up', '↑', 'Up — drag to rotate, tap to nudge');
+  bindSlider(upButton, { axis: 'X', dragAxis: 'dy', dragSign: 1, tapSign: -1 });
+  const downButton = makeDpadButton('down', '↓', 'Down — drag to rotate, tap to nudge');
+  bindSlider(downButton, { axis: 'X', dragAxis: 'dy', dragSign: 1, tapSign: 1 });
+  const leftButton = makeDpadButton('left', '←', 'Left — drag to rotate, tap to nudge');
+  bindSlider(leftButton, { axis: 'Y', dragAxis: 'dx', dragSign: 1, tapSign: -1 });
+  const rightButton = makeDpadButton('right', '→', 'Right — drag to rotate, tap to nudge');
+  bindSlider(rightButton, { axis: 'Y', dragAxis: 'dx', dragSign: 1, tapSign: 1 });
 
-  const zCcwButton = makeDpadButton('rotate-l', '⟲', 'Rotate board Z CCW (tap = 15°, drag = 90°)');
-  bindStepButton(zCcwButton, (amount) => rotateBy(0, 0, amount));
-  const zCwButton = makeDpadButton('rotate-r', '⟳', 'Rotate board Z CW (tap = 15°, drag = 90°)');
-  bindStepButton(zCwButton, (amount) => rotateBy(0, 0, -amount));
+  const zCcwButton = makeDpadButton('rotate-l', '⟲', 'Rotate Z counter-clockwise — drag / tap');
+  bindSlider(zCcwButton, { axis: 'Z', dragAxis: 'dx', dragSign: 1, tapSign: -1 });
+  const zCwButton = makeDpadButton('rotate-r', '⟳', 'Rotate Z clockwise — drag / tap');
+  bindSlider(zCwButton, { axis: 'Z', dragAxis: 'dx', dragSign: 1, tapSign: 1 });
 
   dpad.append(zCcwButton, upButton, zCwButton, downButton, leftButton, rightButton);
 
@@ -146,47 +266,37 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
   const hint = document.createElement('div');
   hint.className = 'hint';
   hint.textContent =
-    'Drag to rotate · scroll to zoom · tap an arrow = 15°, drag it = 90° · keys 1–6 snap';
+    'Drag board or Shift+mouse to rotate · arrow buttons are sliders (tap = 15°) · keys 1–6 snap';
 
   controls.append(faceRow, toggleRow, hint);
   hud.append(brand, status, dpad, controls);
 
   // ---- transform ----
-  function applyTransform(animate: boolean): void {
+  function applyOrientation(animate: boolean): void {
     cube.style.transition = animate
-      ? 'transform 0.4s cubic-bezier(0.22, 0.85, 0.2, 1)'
+      ? 'transform 0.3s cubic-bezier(0.22, 0.85, 0.2, 1)'
       : 'none';
-    cube.style.transform = `scale(${zoom}) ${viewRotationToCss(rotation)}`;
+    cube.style.transform = mat3ToCss(orientation, zoom);
     updateStatus();
   }
 
-  function setRotation(next: ViewRotation, animate: boolean): void {
-    rotation = { ...next };
-    applyTransform(animate);
-  }
-
-  function rotateBy(deltaX: number, deltaY: number, deltaZ: number): void {
-    rotation = {
-      rotateX: rotation.rotateX + deltaX,
-      rotateY: rotation.rotateY + deltaY,
-      rotateZ: rotation.rotateZ + deltaZ,
-    };
-    applyTransform(true);
+  /** Rotate the cube about a fixed SCREEN axis (premultiply). */
+  function screenRotate(axis: 'X' | 'Y' | 'Z', deg: number): void {
+    orientation = mat3Mul(axisRotation(axis, deg), orientation);
   }
 
   function snapTo(face: FaceId): void {
     setAutoRotate(false);
     activeFace = face;
-    const snap = SNAP_ROTATIONS[face];
-    rotation = { rotateX: snap.rotateX, rotateY: snap.rotateY, rotateZ: 0 };
-    applyTransform(true);
+    orientation = snapOrientation(face);
+    applyOrientation(true);
   }
 
   function showHome(): void {
     setAutoRotate(false);
     activeFace = null;
-    rotation = { ...HOME_VIEW };
-    applyTransform(true);
+    orientation = HOME_ORIENTATION;
+    applyOrientation(true);
   }
 
   function setAutoRotate(enabled: boolean): void {
@@ -194,8 +304,8 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
     if (enabled) {
       if (rafId === null) {
         const tick = (): void => {
-          rotation = { ...rotation, rotateY: rotation.rotateY + 0.35 };
-          applyTransform(false);
+          screenRotate('Y', 0.35);
+          applyOrientation(false);
           rafId = requestAnimationFrame(tick);
         };
         rafId = requestAnimationFrame(tick);
@@ -208,9 +318,9 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
   }
 
   function updateStatus(): void {
-    const front = frontFaceId(rotation);
-    const roll = ((Math.round(rotation.rotateZ) % 360) + 360) % 360;
-    status.textContent = `Front: ${FACE_LABELS[front]} · Roll ${roll}°`;
+    const front = frontFaceId(orientation);
+    const top = topFaceId(orientation);
+    status.textContent = `Front: ${FACE_LABELS[front]} · Top: ${FACE_LABELS[top]}`;
     for (const [face, btn] of faceButtons) {
       btn.classList.toggle('is-active', activeFace === face);
     }
@@ -218,38 +328,48 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
     autoButton.classList.toggle('is-active', autoRotate);
   }
 
-  // ---- rotation-button tap/drag gesture ----
-  function bindStepButton(btn: HTMLButtonElement, apply: (amount: number) => void): void {
+  // ---- slider buttons ----
+  function bindSlider(btn: HTMLButtonElement, spec: SliderSpec): void {
     let active = false;
-    let triggered = false;
-    let startX = 0;
-    let startY = 0;
+    let moved = 0;
+    let lastPointerX = 0;
+    let lastPointerY = 0;
 
     btn.addEventListener('pointerdown', (event) => {
       if (event.pointerType === 'mouse' && event.button !== 0) return;
       active = true;
-      triggered = false;
-      startX = event.clientX;
-      startY = event.clientY;
+      sliderActive = true;
+      moved = 0;
+      lastPointerX = event.clientX;
+      lastPointerY = event.clientY;
       btn.classList.add('is-pressed');
       btn.setPointerCapture(event.pointerId);
       event.preventDefault();
     });
 
     btn.addEventListener('pointermove', (event) => {
-      if (!active || triggered) return;
-      if (Math.hypot(event.clientX - startX, event.clientY - startY) >= DRAG_THRESHOLD) {
-        triggered = true;
-        apply(TURN);
+      if (!active) return;
+      const dx = event.clientX - lastPointerX;
+      const dy = event.clientY - lastPointerY;
+      lastPointerX = event.clientX;
+      lastPointerY = event.clientY;
+      const delta = spec.dragAxis === 'dx' ? dx : dy;
+      if (delta !== 0) {
+        moved += Math.abs(delta);
+        activeFace = null;
+        screenRotate(spec.axis, spec.dragSign * delta * SLIDER_SENSITIVITY);
+        applyOrientation(false);
       }
     });
 
     const finish = (event: PointerEvent): void => {
       if (!active) return;
       active = false;
+      sliderActive = false;
       btn.classList.remove('is-pressed');
-      if (!triggered) {
-        apply(NUDGE);
+      if (moved < TAP_THRESHOLD) {
+        screenRotate(spec.axis, spec.tapSign * NUDGE);
+        applyOrientation(true);
       }
       if (btn.hasPointerCapture(event.pointerId)) {
         btn.releasePointerCapture(event.pointerId);
@@ -258,11 +378,12 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
     btn.addEventListener('pointerup', finish);
     btn.addEventListener('pointercancel', () => {
       active = false;
+      sliderActive = false;
       btn.classList.remove('is-pressed');
     });
   }
 
-  // ---- pointer drag on the board ----
+  // ---- board drag + Shift+mouse rotate ----
   function onPointerDown(event: PointerEvent): void {
     if (event.pointerType === 'mouse' && event.button !== 0) return;
     dragging = true;
@@ -271,22 +392,42 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
     activeFace = null;
     setAutoRotate(false);
     scene.setPointerCapture(event.pointerId);
-    applyTransform(false);
+    applyOrientation(false);
     event.preventDefault();
   }
 
   function onPointerMove(event: PointerEvent): void {
-    if (!dragging) return;
-    const dx = event.clientX - lastX;
-    const dy = event.clientY - lastY;
-    lastX = event.clientX;
-    lastY = event.clientY;
-    rotation = {
-      ...rotation,
-      rotateX: rotation.rotateX - dy * DRAG_SENSITIVITY,
-      rotateY: rotation.rotateY + dx * DRAG_SENSITIVITY,
-    };
-    applyTransform(false);
+    if (dragging) {
+      const dx = event.clientX - lastX;
+      const dy = event.clientY - lastY;
+      lastX = event.clientX;
+      lastY = event.clientY;
+      screenRotate('X', dy * DRAG_SENSITIVITY);
+      screenRotate('Y', dx * DRAG_SENSITIVITY);
+      applyOrientation(false);
+      return;
+    }
+
+    if (sliderActive) {
+      shiftLast = null;
+      return;
+    }
+
+    if (!event.shiftKey) {
+      shiftLast = null;
+      return;
+    }
+
+    if (shiftLast) {
+      const dx = event.clientX - shiftLast.x;
+      const dy = event.clientY - shiftLast.y;
+      activeFace = null;
+      setAutoRotate(false);
+      screenRotate('Y', dx * SHIFT_SENSITIVITY);
+      screenRotate('X', dy * SHIFT_SENSITIVITY);
+      applyOrientation(false);
+    }
+    shiftLast = { x: event.clientX, y: event.clientY };
   }
 
   function onPointerUp(event: PointerEvent): void {
@@ -295,13 +436,13 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
     if (scene.hasPointerCapture(event.pointerId)) {
       scene.releasePointerCapture(event.pointerId);
     }
-    applyTransform(false);
+    applyOrientation(false);
   }
 
   function onWheel(event: WheelEvent): void {
     event.preventDefault();
-    zoom = clamp(zoom * (1 - event.deltaY * 0.0015), MIN_ZOOM, MAX_ZOOM);
-    applyTransform(false);
+    zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom * (1 - event.deltaY * 0.0015)));
+    applyOrientation(false);
   }
 
   function onKeyDown(event: KeyboardEvent): void {
@@ -316,32 +457,38 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
       event.preventDefault();
       return;
     }
-    const amount = event.shiftKey ? TURN : NUDGE;
+    const amount = event.shiftKey ? 90 : NUDGE;
     switch (event.key) {
       case 'ArrowUp':
-        rotateBy(amount, 0, 0);
+        screenRotate('X', -amount);
+        applyOrientation(true);
         event.preventDefault();
         break;
       case 'ArrowDown':
-        rotateBy(-amount, 0, 0);
+        screenRotate('X', amount);
+        applyOrientation(true);
         event.preventDefault();
         break;
       case 'ArrowLeft':
-        rotateBy(0, -amount, 0);
+        screenRotate('Y', -amount);
+        applyOrientation(true);
         event.preventDefault();
         break;
       case 'ArrowRight':
-        rotateBy(0, amount, 0);
+        screenRotate('Y', amount);
+        applyOrientation(true);
         event.preventDefault();
         break;
       case 'z':
       case 'Z':
-        rotateBy(0, 0, amount);
+        screenRotate('Z', amount);
+        applyOrientation(true);
         event.preventDefault();
         break;
       case 'x':
       case 'X':
-        rotateBy(0, 0, -amount);
+        screenRotate('Z', -amount);
+        applyOrientation(true);
         event.preventDefault();
         break;
       default:
@@ -356,13 +503,11 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
   scene.addEventListener('wheel', onWheel, { passive: false });
   window.addEventListener('keydown', onKeyDown);
 
-  applyTransform(false);
+  applyOrientation(false);
 
   return {
     hud,
-    setRotation,
     snapTo,
-    getRotation: () => ({ ...rotation }),
     dispose: () => {
       setAutoRotate(false);
       scene.removeEventListener('pointerdown', onPointerDown);
@@ -383,10 +528,10 @@ function makeButton(label: string): HTMLButtonElement {
   return btn;
 }
 
-function makeDpadButton(corner: string, glyph: string, title: string): HTMLButtonElement {
+function makeDpadButton(variant: string, glyph: string, title: string): HTMLButtonElement {
   const btn = document.createElement('button');
   btn.type = 'button';
-  btn.className = `dpad-btn dpad-${corner}`;
+  btn.className = `dpad-btn dpad-${variant}`;
   btn.textContent = glyph;
   btn.title = title;
   btn.setAttribute('aria-label', title);

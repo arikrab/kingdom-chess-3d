@@ -137,6 +137,22 @@ export const TEST_SCENARIOS: readonly TestScenario[] = [
     steps: [{ from: sq('north', 4, 4), to: sq('north', 4, 6) }],
   },
   {
+    id: 'knight-enter-top',
+    title: 'Knight jumps into the Top kingdom',
+    description:
+      "A Black Knight L-jumps over the edge into the Top kingdom from Black's own side. Selecting a Knight shows its legal jumps (green) and, in red dashes, the Top/Bottom entry squares the rule currently forbids.",
+    state: position([{ face: 'north', row: 0, col: 3, type: 'knight', owner: 'black' }]),
+    steps: [{ from: sq('north', 0, 3), to: sq('top', 6, 4) }],
+  },
+  {
+    id: 'knight-blocked',
+    title: 'Knight blocked from Top (other side)',
+    description:
+      'A White Knight on the top edge may NOT jump into the Top kingdom yet. Select it: the forbidden entry squares show as red dashed rings, while legal jumps show green. Cross-side entry needs 14 moves in that kingdom or 80 total plies.',
+    state: position([{ face: 'north', row: 0, col: 3, type: 'knight', owner: 'white' }]),
+    steps: [],
+  },
+  {
     id: 'top-move',
     title: 'Top kingdom is playable',
     description:

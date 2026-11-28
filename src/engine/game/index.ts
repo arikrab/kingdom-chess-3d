@@ -34,5 +34,5 @@ export { resolveTieBreaker } from './tie-breaker';
 export type { TieBreakerInput, TieBreakerResult } from './tie-breaker';
 export { BELT_FACES, BELT_ROWS, BELT_WIDTH, fromBelt, isBeltFace, toBelt, wrapCol } from './belt';
 export type { BeltFace, BeltSquare } from './belt';
-export { generateMoves, isSquareAttacked } from './movegen';
+export { generateMoves, isSquareAttacked, knightCubeJumps } from './movegen';
 export type { MoveGenOptions } from './movegen';

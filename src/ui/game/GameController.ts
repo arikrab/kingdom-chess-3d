@@ -1,7 +1,9 @@
 import {
   applyMove,
+  canEnterTopBottom,
   generateMoves,
   isFaceId,
+  knightCubeJumps,
   KNIGHT_EDGE_UNLOCK_BOARD_MOVES,
   KNIGHT_EDGE_UNLOCK_TOTAL_PLIES,
   pliesPlayed,
@@ -156,7 +158,7 @@ export function createGameController(options: {
 
   function clearHighlights(): void {
     for (const el of allSquares()) {
-      el.classList.remove('move-target', 'move-capture', 'is-selected');
+      el.classList.remove('move-target', 'move-capture', 'is-selected', 'move-blocked');
     }
   }
 
@@ -230,6 +232,17 @@ export function createGameController(options: {
       if (!el) continue;
       const isCapture = state.board[squareKey(move.to)] !== undefined;
       el.classList.add(isCapture ? 'move-capture' : 'move-target');
+    }
+    // A selected Knight also flags the Top/Bottom entry squares the rule forbids.
+    if (selected) {
+      const piece = state.board[squareKey(selected)];
+      if (piece?.type === 'knight') {
+        for (const landing of knightCubeJumps(selected)) {
+          if (landing.face !== 'top' && landing.face !== 'bottom') continue;
+          if (canEnterTopBottom(state, piece, landing)) continue;
+          squareEl(landing)?.classList.add('move-blocked');
+        }
+      }
     }
   }
 

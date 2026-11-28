@@ -25,6 +25,36 @@ const BISHOP_DELTAS: readonly Delta[] = [
 ];
 const KING_DELTAS: readonly Delta[] = [...ROOK_DELTAS, ...BISHOP_DELTAS];
 const QUEEN_DELTAS: readonly Delta[] = [...ROOK_DELTAS, ...BISHOP_DELTAS];
+
+const PERPENDICULAR: Record<Direction, readonly [Direction, Direction]> = {
+  UP: ['LEFT', 'RIGHT'],
+  DOWN: ['LEFT', 'RIGHT'],
+  LEFT: ['UP', 'DOWN'],
+  RIGHT: ['UP', 'DOWN'],
+};
+
+/**
+ * All eight L-jump landings for a Knight on the closed cube surface. Used for
+ * entry jumps onto Top/Bottom and by the UI to mark squares the entry rule
+ * forbids.
+ */
+export function knightCubeJumps(from: Square): Square[] {
+  const results: Square[] = [];
+  const seen = new Set<string>();
+  const dirs: readonly Direction[] = ['UP', 'DOWN', 'LEFT', 'RIGHT'];
+  for (const a of dirs) {
+    const s1 = stepCardinal(from.face, from.row, from.col, a);
+    const s2 = stepCardinal(s1.square.face, s1.square.row, s1.square.col, s1.direction);
+    for (const b of PERPENDICULAR[s2.direction]) {
+      const s3 = stepCardinal(s2.square.face, s2.square.row, s2.square.col, b).square;
+      const key = `${s3.face}:${s3.row}:${s3.col}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      results.push(s3);
+    }
+  }
+  return results;
+}
 const KNIGHT_DELTAS: readonly Delta[] = [
   [-2, -1],
   [-2, 1],
@@ -330,6 +360,15 @@ export function generateMoves(
       if (!rowOk(row)) continue;
       const to = fromBelt({ row, col: wrapCol(belt.col + dc) });
       if (canOccupy(state, piece, from, to, config)) push(to);
+    }
+    // Jump entries onto the Top/Bottom kingdoms: own side is free, the opposite
+    // side is gated by canEnterTopBottom (14 board moves / 80 total plies).
+    for (const landing of knightCubeJumps(from)) {
+      if (landing.face !== 'top' && landing.face !== 'bottom') continue;
+      if (!canEnterTopBottom(state, piece, landing)) continue;
+      const target = getPiece(state.board, landing);
+      if (target && target.owner === piece.owner) continue;
+      push(landing);
     }
     return moves;
   }

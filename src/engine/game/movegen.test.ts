@@ -268,3 +268,27 @@ describe('Top/Bottom entry from the belt', () => {
     expect(moves.some((m) => m.to.face === 'top')).toBe(false);
   });
 });
+
+describe('Knight entry into Top/Bottom', () => {
+  it('lets a Black Knight jump into Top from its own side', () => {
+    const from: Square = { face: 'north', row: 0, col: 3 };
+    const state = stateWith([[from, piece('kn', 'knight', 'black', 'north')]]);
+    const moves = generateMoves(state, from, OPEN);
+    expect(moves.some((m) => m.to.face === 'top' && m.to.row === 6 && m.to.col === 4)).toBe(true);
+  });
+
+  it('keeps a White Knight out of Top before the edge unlock', () => {
+    const from: Square = { face: 'north', row: 0, col: 3 };
+    const state = stateWith([[from, piece('kw', 'knight', 'white', 'north')]]);
+    const moves = generateMoves(state, from, OPEN);
+    expect(moves.some((m) => m.to.face === 'top')).toBe(false);
+  });
+
+  it('lets a White Knight into Top after the 14-board-move unlock', () => {
+    const from: Square = { face: 'north', row: 0, col: 3 };
+    const state = stateWith([[from, piece('kw', 'knight', 'white', 'north')]]);
+    state.kingdoms.top.movesMade = 14;
+    const moves = generateMoves(state, from, OPEN);
+    expect(moves.some((m) => m.to.face === 'top')).toBe(true);
+  });
+});

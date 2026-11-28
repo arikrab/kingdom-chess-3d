@@ -49,6 +49,16 @@ const KEY_TO_FACE: Record<string, FaceId> = Object.fromEntries(
   FACE_IDS.map((face, index) => [String(index + 1), face] as const),
 );
 
+type EdgeKind = 'top' | 'bottom' | 'left' | 'right';
+
+function isFaceId(value: string | undefined): value is FaceId {
+  return value !== undefined && (FACE_IDS as readonly string[]).includes(value);
+}
+
+function isEdgeKind(value: string | undefined): value is EdgeKind {
+  return value === 'top' || value === 'bottom' || value === 'left' || value === 'right';
+}
+
 // ---------------------------------------------------------------------------
 // Matrix helpers
 // ---------------------------------------------------------------------------
@@ -211,6 +221,15 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
   let shiftLast: { x: number; y: number } | null = null;
   let activeFace: FaceId | null = null;
 
+  // Face elements let us show the green edge indicators on the dominant face.
+  const faceElements = new Map<FaceId, HTMLElement>();
+  for (const el of cube.querySelectorAll<HTMLElement>('.face')) {
+    const faceId = el.dataset.face;
+    if (isFaceId(faceId)) {
+      faceElements.set(faceId, el);
+    }
+  }
+
   // ---- HUD ----
   const hud = document.createElement('div');
   hud.className = 'hud';
@@ -268,7 +287,7 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
   const hint = document.createElement('div');
   hint.className = 'hint';
   hint.textContent =
-    'Drag board to rotate · Shift+drag/mouse = Z roll · arrows: drag = slider, tap = 15°, double-click = 90° · keys 1–6 snap';
+    'Drag board to rotate · Shift+drag/mouse = Z roll · arrows: drag = slider, tap = 15°, double-click = 90° · triple-tap a green edge = view from that side';
 
   controls.append(faceRow, toggleRow, hint);
   hud.append(brand, status, dpad, controls);
@@ -301,6 +320,66 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
     applyOrientation(true);
   }
 
+  /** Snap the dominant face flat with the tapped edge at the bottom. */
+  function snapFlatFromEdge(face: FaceId, edge: EdgeKind): void {
+    setAutoRotate(false);
+    activeFace = face;
+    // In-plane roll so the tapped local edge points down on screen.
+    const roll = edge === 'bottom' ? 0 : edge === 'top' ? 180 : edge === 'left' ? -90 : 90;
+    orientation = mat3Mul(rotZ(roll), snapOrientation(face));
+    applyOrientation(true);
+  }
+
+  /** Triple-tap detection on a green edge indicator. */
+  function bindEdgeTap(strip: HTMLElement, face: FaceId, edge: EdgeKind): void {
+    let downX = 0;
+    let downY = 0;
+    let downAt = 0;
+    let taps = 0;
+    let resetTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const reset = (): void => {
+      if (resetTimer !== null) {
+        clearTimeout(resetTimer);
+        resetTimer = null;
+      }
+    };
+
+    strip.addEventListener('pointerdown', (event) => {
+      event.stopPropagation();
+      downX = event.clientX;
+      downY = event.clientY;
+      downAt = performance.now();
+      strip.setPointerCapture(event.pointerId);
+      event.preventDefault();
+    });
+
+    strip.addEventListener('pointerup', (event) => {
+      event.stopPropagation();
+      if (strip.hasPointerCapture(event.pointerId)) {
+        strip.releasePointerCapture(event.pointerId);
+      }
+      const moved = Math.hypot(event.clientX - downX, event.clientY - downY);
+      if (moved > 10 || performance.now() - downAt > 450) return;
+      taps += 1;
+      reset();
+      if (taps >= 3) {
+        taps = 0;
+        snapFlatFromEdge(face, edge);
+        return;
+      }
+      resetTimer = setTimeout(() => {
+        taps = 0;
+        resetTimer = null;
+      }, 450);
+    });
+
+    strip.addEventListener('pointercancel', () => {
+      reset();
+      taps = 0;
+    });
+  }
+
   function setAutoRotate(enabled: boolean): void {
     autoRotate = enabled;
     if (enabled) {
@@ -328,6 +407,9 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
     }
     homeButton.classList.toggle('is-active', activeFace === null);
     autoButton.classList.toggle('is-active', autoRotate);
+    for (const [face, el] of faceElements) {
+      el.classList.toggle('is-dominant', face === front);
+    }
   }
 
   // ---- slider buttons ----
@@ -532,6 +614,16 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
   window.addEventListener('pointercancel', onPointerUp);
   scene.addEventListener('wheel', onWheel, { passive: false });
   window.addEventListener('keydown', onKeyDown);
+
+  // Wire triple-taps on the green edge indicators.
+  for (const [face, el] of faceElements) {
+    for (const strip of el.querySelectorAll<HTMLElement>('.edge-indicator')) {
+      const edge = strip.dataset.edge;
+      if (isEdgeKind(edge)) {
+        bindEdgeTap(strip, face, edge);
+      }
+    }
+  }
 
   applyOrientation(false);
 

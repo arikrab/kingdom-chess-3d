@@ -134,6 +134,53 @@ body {
   background: var(--square-dark);
 }
 
+/* Tappable green edge indicators on the dominant (most-visible) face. */
+.edge-indicator {
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0;
+  background: rgba(64, 224, 144, 0.16);
+  box-shadow: inset 0 0 0 1px rgba(64, 224, 144, 0.55);
+  transition: opacity 0.18s ease;
+}
+.face.is-dominant .edge-indicator {
+  opacity: 1;
+  pointer-events: auto;
+  cursor: pointer;
+}
+.face.is-dominant .edge-indicator:hover {
+  background: rgba(64, 224, 144, 0.3);
+}
+.edge-indicator.edge-top {
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 6%;
+  border-radius: 6px 6px 0 0;
+}
+.edge-indicator.edge-bottom {
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 6%;
+  border-radius: 0 0 6px 6px;
+}
+.edge-indicator.edge-left {
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 6%;
+  border-radius: 6px 0 0 6px;
+}
+.edge-indicator.edge-right {
+  right: 0;
+  top: 0;
+  bottom: 0;
+  width: 6%;
+  border-radius: 0 6px 6px 0;
+}
+
 /* ---------- HUD ---------- */
 
 .hud {

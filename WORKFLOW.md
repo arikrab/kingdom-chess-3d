@@ -124,6 +124,8 @@ mode select / cooldown HUD / save-load → Capacitor/Tauri hardening.
 | 19 | `feat(ui): rank numbers on outer columns only (remove per-tile coords)` | tsc + vitest + CDP | [x] |
 | 20 | `fix(ui): board border notation (letters a-h top/bottom, rank numbers 8-1 left/right)` | tsc + vitest + CDP | [x] |
 | 21 | `feat(engine): movement core (belt cross-face, applyMove, Lock Rule) + cooldown + tie-breaker + tests` | tsc + vitest | [x] |
+| 22 | `feat(engine): belt move generation (N/S/E/W ring) for all pieces + 13 movement tests` | tsc + vitest | [x] |
+| 23 | `feat(ui): interactive gameplay (select, move highlights, move log, demo position)` | tsc + vitest + CDP | [x] |
 
 Post-gate gameplay commits are appended here once Phase 5 begins.
 
@@ -154,6 +156,8 @@ Post-gate gameplay commits are appended here once Phase 5 begins.
 | v0.19 | Notation cleanup: only rank numbers 8..1 on the outer left/right columns; per-tile letter/number labels removed | user: remove clutter, keep numbers on the outer sides |
 | v0.20 | Border notation: file letters a-h along the top and bottom edges, rank numbers 8..1 centred on the left/right edges | user: letters top/bottom, numbers centred on the sides |
 | v0.21 | Gameplay core: belt-restricted cross-face stepping (N/S/E/W only, Top/Bottom blocked), Lock Rule, applyMove state transition, cooldown manager, 3-3 tie-breaker resolver + 18 new tests (62 total) | continue the plan |
+| v0.22 | Belt move generation: the four side kingdoms model a cylinder (north→east→south→west); rook/queen slide across, bishop keeps colour, knight L wraps, king steps wrap, pawns advance + wrap captures; promotion to queen; Top/Bottom ignored. 13 movement tests (75 total) | user: pieces move between N/S/E/W only |
+| v0.23 | Interactive layer: pieces rendered on the cube, select a piece to highlight legal moves, click to move, move log panel, demo position (White on North, Black on East), board lifted above the HUD | user: show next moves + move log |
 
 **Design decisions (changelog):**
 - **2D boards on a CSS 3D cube, not WebGL/Three.js** — portability (Capacitor/

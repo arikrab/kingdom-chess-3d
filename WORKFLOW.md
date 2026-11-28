@@ -144,6 +144,7 @@ mode select / cooldown HUD / save-load → Capacitor/Tauri hardening.
 | 39 | `feat(engine,ui): belt→Top/Bottom entry crossing, promotion chooser bar, per-piece variation, entry + win scenarios` | tsc + vitest + CDP | [x] |
 | 40 | `feat(engine,ui): Knight Top/Bottom entry jumps + can/can't entry markers on selection + knight entry/blocked scenarios` | tsc + vitest + CDP | [x] |
 | 41 | `feat(engine,ui): bot opponent (easy/medium/hard/extreme) + local 2-player mode + turn indicator` | tsc + vitest + CDP | [x] |
+| 42 | `feat(ui,engine): last-move start/end tiles, last-plane highlight, black view flip, play-as White/Black/Random, Top/Bottom backward-capture lock` | tsc + vitest + CDP | [x] |
 
 Post-gate gameplay commits are appended here once Phase 5 begins.
 
@@ -194,6 +195,7 @@ Post-gate gameplay commits are appended here once Phase 5 begins.
 | v0.39 | Belt → Top/Bottom entry is now generated (King/Rook/Queen slide through their own starting edge; wrong-side entry is refused). Promotion now opens a **chooser bar** (Queen/Rook/Bishop/Knight) instead of auto-queening. Pieces get a stable per-piece tilt/scale/offset for a less mechanical look. 3 new movement tests (97) + 3 new scenarios: Enter Top, Enter Bottom, Win-by-King-capture (with a toast) = 10 scenarios | user: test entry to top/bottom, promotion bar, randomize pieces, win scenarios |
 | v0.40 | Knight (horse) entry into Top/Bottom: `knightCubeJumps` composes the L-jump over cube edges; belt Knights now generate entry jumps (own side free, opposite side gated by 14/80). Selecting a Knight marks the forbidden Top/Bottom entry squares with a red dashed ring (legal jumps stay green) so 'can / can't go' is visible. 3 new tests (100) + 2 scenarios (Knight jumps into Top; Knight blocked from Top) = 12 scenarios | user: add horses rules to enter from the side, selecting to see where you can and can't go |
 | v0.41 | Game modes: start menu now offers **2 Players (local)** hot-seat and **Play vs Bot** with Easy / Medium / Hard / Extremely Hard. Bot engine (`src/engine/ai/bot.ts`) = random / best-capture / material+hanging / 2-ply opponent-reply search, bounded candidate set for speed. Turn badge shows whose move it is and “Bot thinking…”. Multiplayer marked coming-soon (disabled). 3 bot tests (103) | user: bot with difficulties + 2 player same computer |
+| v0.42 | Last-move visibility: start tile amber / end tile blue, and the HUD plane button + face of where the move landed are highlighted. Playing as Black flips snapped boards 180° so the plane switcher shows your side. Bot games let you **Play as White / Black / Random**. New rule: pieces on Top/Bottom may not capture backwards out onto the belt until both colours have a piece on Top/Bottom. 2 tests (105) | user: last move highlight, last plane highlight, black view flip, backward-capture rule, colour choice |
 
 **Design decisions (changelog):**
 - **2D boards on a CSS 3D cube, not WebGL/Three.js** — portability (Capacitor/

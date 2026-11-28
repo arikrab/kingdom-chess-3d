@@ -26,31 +26,13 @@ const BACK_RANK: readonly PieceType[] = [
   'rook',
 ];
 
-interface ArmyPlacement {
-  readonly face: FaceId;
-  readonly owner: PlayerColor;
-  /** Row holding the back rank (R N B Q K B N R). */
-  readonly backRow: number;
-  /** Row holding the eight pawns. */
-  readonly pawnRow: number;
-}
+const BELT_FACES: readonly FaceId[] = ['north', 'south', 'east', 'west'];
 
 /**
- * Starting position for the N/S/E/W belt: a full army on every belt kingdom,
- * alternating around the ring north → east → south → west.
- *
- *   North  White   South  White
- *   East   Black   West   Black
- *
- * Each King's home kingdom is the face it starts on.
+ * Starting position for the N/S/E/W belt: every belt kingdom holds a full chess
+ * set — White on the bottom two ranks, Black on the top two — so each face is a
+ * standard chess starting position with both colours.
  */
-const ARMIES: readonly ArmyPlacement[] = [
-  { face: 'north', owner: 'white', backRow: 7, pawnRow: 6 },
-  { face: 'south', owner: 'white', backRow: 7, pawnRow: 6 },
-  { face: 'east', owner: 'black', backRow: 0, pawnRow: 1 },
-  { face: 'west', owner: 'black', backRow: 0, pawnRow: 1 },
-];
-
 export function createDemoGame(): GameState {
   const base = createBlankGameState('DRAW');
   const board: Record<string, Piece> = {};
@@ -58,13 +40,15 @@ export function createDemoGame(): GameState {
     board[squareKey({ face, row, col })] = piece;
   };
 
-  for (const army of ARMIES) {
+  for (const face of BELT_FACES) {
     for (let col = 0; col < 8; col += 1) {
       const type = BACK_RANK[col];
       if (type !== undefined) {
-        place(army.face, army.backRow, col, makePiece(type, army.owner, army.face));
+        place(face, 7, col, makePiece(type, 'white', face));
+        place(face, 0, col, makePiece(type, 'black', face));
       }
-      place(army.face, army.pawnRow, col, makePiece('pawn', army.owner, army.face));
+      place(face, 6, col, makePiece('pawn', 'white', face));
+      place(face, 1, col, makePiece('pawn', 'black', face));
     }
   }
 

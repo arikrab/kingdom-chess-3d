@@ -141,6 +141,7 @@ Post-gate gameplay commits are appended here once Phase 5 begins.
 | v0.12 | Double-click an arrow/rotate button = 90° whole-face turn (single tap still 15°, drag still a slider) | user: double-click rotates 90° |
 | v0.13 | Green translucent edge indicators on the dominant (most-visible) face; triple-tap an edge snaps that board flat with the tapped edge at the bottom (a1 edge = bottom) | user: triple-tap an edge to view the board from that side |
 | v0.14 | Edge gesture is double-tap (not triple), snaps with a fast 150ms animation; indicators moved OUTSIDE the board edges so they no longer cover the edge squares | user: double-tap + fast animation + outward indicators |
+| v0.15 | Edge indicator size doubled (12px -> 24px) | user: make indicators twice as big |
 
 **Design decisions (changelog):**
 - **2D boards on a CSS 3D cube, not WebGL/Three.js** — portability (Capacitor/

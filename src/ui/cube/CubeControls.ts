@@ -10,6 +10,8 @@ const MAX_ZOOM = 1.8;
 const DRAG_SENSITIVITY = 0.35;
 const NUDGE = 15;
 const TURN = 90;
+/** Drag distance (px) past which a rotation-button drag becomes a 90° turn. */
+const DRAG_THRESHOLD = 10;
 
 const FACE_LABELS = {
   north: 'North',
@@ -71,15 +73,13 @@ function frontFaceId(rotation: CubeRotation): FaceId {
 }
 
 /**
- * Drag-to-rotate, wheel zoom, a spatial D-pad around the board (U/D/L/R + Z
- * roll), a step-size toggle (15° "nudge" vs 90° "whole face"), snap/focus and
- * the on-screen HUD. Pitch is intentionally unclamped so vertical rotation can
- * continue indefinitely.
+ * Drag-to-rotate, wheel zoom, diagonal-corner rotation buttons (tap = small
+ * step, drag = 90° whole-face), Z roll, snap/focus and the on-screen HUD.
+ * Pitch is intentionally unclamped so vertical rotation can continue.
  */
 export function createCubeControls(options: CubeControlsOptions): CubeControls {
   const { cube, scene } = options;
   let rotation: ViewRotation = options.initialRotation ?? { ...HOME_VIEW };
-  let step = NUDGE;
   let zoom = 1;
   let autoRotate = false;
   let rafId: number | null = null;
@@ -99,35 +99,32 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
   const status = document.createElement('div');
   status.className = 'status';
 
-  // Spatial D-pad positioned around the board.
+  // Rotation buttons on the four diagonals around the board.
+  // Layout (clockwise): top-left = up, top-right = right, bottom-right = down,
+  // bottom-left = left. Tap = NUDGE; drag = TURN.
   const dpad = document.createElement('div');
   dpad.className = 'dpad';
-  dpad.append(
-    makeDpadButton('up', '↑', 'Rotate up', () => rotateBy(step, 0, 0)),
-    makeDpadButton('down', '↓', 'Rotate down', () => rotateBy(-step, 0, 0)),
-    makeDpadButton('left', '←', 'Rotate left', () => rotateBy(0, -step, 0)),
-    makeDpadButton('right', '→', 'Rotate right', () => rotateBy(0, step, 0)),
-  );
+
+  const upButton = makeDpadButton('ul', '↑', 'Rotate up (tap = 15°, drag = 90°)');
+  bindStepButton(upButton, (amount) => rotateBy(amount, 0, 0));
+  const rightButton = makeDpadButton('ur', '→', 'Rotate right (tap = 15°, drag = 90°)');
+  bindStepButton(rightButton, (amount) => rotateBy(0, amount, 0));
+  const downButton = makeDpadButton('dr', '↓', 'Rotate down (tap = 15°, drag = 90°)');
+  bindStepButton(downButton, (amount) => rotateBy(-amount, 0, 0));
+  const leftButton = makeDpadButton('dl', '←', 'Rotate left (tap = 15°, drag = 90°)');
+  bindStepButton(leftButton, (amount) => rotateBy(0, -amount, 0));
+  dpad.append(upButton, rightButton, downButton, leftButton);
 
   const controls = document.createElement('div');
   controls.className = 'controls';
 
-  // Step-size toggle: "little bit" vs "whole face".
-  const nudgeChip = makeChip('15° nudge');
-  const turnChip = makeChip('90° face');
-  nudgeChip.title = 'Small steps (15°)';
-  turnChip.title = 'Whole-face steps (90°)';
-  nudgeChip.addEventListener('click', () => setStep(NUDGE));
-  turnChip.addEventListener('click', () => setStep(TURN));
-  const stepPad = makePad('Step', [nudgeChip, turnChip]);
-
-  // Z roll (rotate the board in its own plane).
+  // Z roll (rotate the board in its own plane). Tap = small, drag = 90°.
   const zCcw = makeChip('⟲');
+  zCcw.title = 'Roll board Z counter-clockwise (tap = 15°, drag = 90°)';
+  bindStepButton(zCcw, (amount) => rotateBy(0, 0, amount));
   const zCw = makeChip('⟳');
-  zCcw.title = 'Roll board Z counter-clockwise';
-  zCw.title = 'Roll board Z clockwise';
-  zCcw.addEventListener('click', () => rotateBy(0, 0, step));
-  zCw.addEventListener('click', () => rotateBy(0, 0, -step));
+  zCw.title = 'Roll board Z clockwise (tap = 15°, drag = 90°)';
+  bindStepButton(zCw, (amount) => rotateBy(0, 0, -amount));
   const zPad = makePad('Board Z', [zCcw, zCw]);
 
   const faceRow = document.createElement('div');
@@ -151,9 +148,10 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
 
   const hint = document.createElement('div');
   hint.className = 'hint';
-  hint.textContent = 'Drag to rotate · scroll to zoom · arrows use the selected step · keys 1–6 snap';
+  hint.textContent =
+    'Drag to rotate · scroll to zoom · tap a corner arrow = 15°, drag it = 90° · keys 1–6 snap';
 
-  controls.append(stepPad, zPad, faceRow, toggleRow, hint);
+  controls.append(zPad, faceRow, toggleRow, hint);
   hud.append(brand, status, dpad, controls);
 
   // ---- transform ----
@@ -166,7 +164,6 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
   }
 
   function setRotation(next: ViewRotation, animate: boolean): void {
-    // Intentionally unclamped: vertical rotation continues past ±90°.
     rotation = { ...next };
     applyTransform(animate);
   }
@@ -178,12 +175,6 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
       rotateZ: rotation.rotateZ + deltaZ,
     };
     applyTransform(true);
-  }
-
-  function setStep(next: number): void {
-    step = next;
-    nudgeChip.classList.toggle('is-active', step === NUDGE);
-    turnChip.classList.toggle('is-active', step === TURN);
   }
 
   function snapTo(face: FaceId): void {
@@ -230,7 +221,51 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
     autoButton.classList.toggle('is-active', autoRotate);
   }
 
-  // ---- pointer drag ----
+  // ---- rotation-button tap/drag gesture ----
+  function bindStepButton(btn: HTMLButtonElement, apply: (amount: number) => void): void {
+    let active = false;
+    let triggered = false;
+    let startX = 0;
+    let startY = 0;
+
+    btn.addEventListener('pointerdown', (event) => {
+      if (event.pointerType === 'mouse' && event.button !== 0) return;
+      active = true;
+      triggered = false;
+      startX = event.clientX;
+      startY = event.clientY;
+      btn.classList.add('is-pressed');
+      btn.setPointerCapture(event.pointerId);
+      event.preventDefault();
+    });
+
+    btn.addEventListener('pointermove', (event) => {
+      if (!active || triggered) return;
+      if (Math.hypot(event.clientX - startX, event.clientY - startY) >= DRAG_THRESHOLD) {
+        triggered = true;
+        apply(TURN);
+      }
+    });
+
+    const finish = (event: PointerEvent): void => {
+      if (!active) return;
+      active = false;
+      btn.classList.remove('is-pressed');
+      if (!triggered) {
+        apply(NUDGE);
+      }
+      if (btn.hasPointerCapture(event.pointerId)) {
+        btn.releasePointerCapture(event.pointerId);
+      }
+    };
+    btn.addEventListener('pointerup', finish);
+    btn.addEventListener('pointercancel', () => {
+      active = false;
+      btn.classList.remove('is-pressed');
+    });
+  }
+
+  // ---- pointer drag on the board ----
   function onPointerDown(event: PointerEvent): void {
     if (event.pointerType === 'mouse' && event.button !== 0) return;
     dragging = true;
@@ -284,7 +319,7 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
       event.preventDefault();
       return;
     }
-    const amount = event.shiftKey ? TURN : step;
+    const amount = event.shiftKey ? TURN : NUDGE;
     switch (event.key) {
       case 'ArrowUp':
         rotateBy(amount, 0, 0);
@@ -324,7 +359,6 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
   scene.addEventListener('wheel', onWheel, { passive: false });
   window.addEventListener('keydown', onKeyDown);
 
-  setStep(NUDGE);
   applyTransform(false);
 
   return {
@@ -358,14 +392,13 @@ function makeChip(label: string): HTMLButtonElement {
   return btn;
 }
 
-function makeDpadButton(side: string, glyph: string, title: string, onClick: () => void): HTMLButtonElement {
+function makeDpadButton(corner: string, glyph: string, title: string): HTMLButtonElement {
   const btn = document.createElement('button');
   btn.type = 'button';
-  btn.className = `dpad-btn dpad-${side}`;
+  btn.className = `dpad-btn dpad-${corner}`;
   btn.textContent = glyph;
   btn.title = title;
   btn.setAttribute('aria-label', title);
-  btn.addEventListener('click', onClick);
   return btn;
 }
 

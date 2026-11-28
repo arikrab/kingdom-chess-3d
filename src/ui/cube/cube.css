@@ -255,25 +255,28 @@ body {
   background: rgba(60, 86, 140, 0.95);
 }
 
-.dpad-up {
-  top: 12%;
-  left: 50%;
-  margin-left: -31px;
+.dpad-btn.is-pressed {
+  background: rgba(60, 86, 140, 0.95);
+  border-color: var(--accent);
+  transform: scale(0.94);
 }
-.dpad-down {
-  bottom: 30%;
-  left: 50%;
-  margin-left: -31px;
+
+/* Rotation buttons on the four diagonals around the board. */
+.dpad-ul {
+  top: 11%;
+  left: max(16px, 6vw);
 }
-.dpad-left {
-  left: max(14px, 4vw);
-  top: 50%;
-  margin-top: -31px;
+.dpad-ur {
+  top: 11%;
+  right: max(16px, 6vw);
 }
-.dpad-right {
-  right: max(14px, 4vw);
-  top: 50%;
-  margin-top: -31px;
+.dpad-dl {
+  bottom: 28%;
+  left: max(16px, 6vw);
+}
+.dpad-dr {
+  bottom: 28%;
+  right: max(16px, 6vw);
 }
 
 
@@ -349,21 +352,21 @@ body {
     height: 52px;
     font-size: 22px;
   }
-  .dpad-up {
-    top: 12%;
-    margin-left: -26px;
-  }
-  .dpad-down {
-    bottom: 38%;
-    margin-left: -26px;
-  }
-  .dpad-left {
+  .dpad-ul {
+    top: 10%;
     left: 10px;
-    margin-top: -26px;
   }
-  .dpad-right {
+  .dpad-ur {
+    top: 10%;
     right: 10px;
-    margin-top: -26px;
+  }
+  .dpad-dl {
+    bottom: 34%;
+    left: 10px;
+  }
+  .dpad-dr {
+    bottom: 34%;
+    right: 10px;
   }
 
   .controls {

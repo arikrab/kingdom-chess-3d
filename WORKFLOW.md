@@ -128,6 +128,7 @@ mode select / cooldown HUD / save-load → Capacitor/Tauri hardening.
 | 23 | `feat(ui): interactive gameplay (select, move highlights, move log, demo position)` | tsc + vitest + CDP | [x] |
 | 24 | `feat(engine): castling (unmoved king/rook, clear path, check-safe) + tests` | tsc + vitest | [x] |
 | 25 | `feat(engine): en passant (double-step target, capture) + tests` | tsc + vitest | [x] |
+| 26 | `feat(ui): 3D camera-facing piece billboard (flat when face-on, stands up as the board tilts)` | tsc + vitest + CDP | [x] |
 
 Post-gate gameplay commits are appended here once Phase 5 begins.
 
@@ -162,6 +163,7 @@ Post-gate gameplay commits are appended here once Phase 5 begins.
 | v0.23 | Interactive layer: pieces rendered on the cube, select a piece to highlight legal moves, click to move, move log panel, demo position (White on North, Black on East), board lifted above the HUD | user: show next moves + move log |
 | v0.24 | Castling: King/Rook `hasMoved` tracking, empty-path + not-in-check/pass-through-attack checks, Rook moves with King. Applied on the belt per board. 7 tests | user: castling does not work |
 | v0.25 | En passant: `enPassantTarget` state, generation + capture, cleared after one reply. 3 tests (85 total) | keep en passant as standard |
+| v0.26 | 3D piece billboard: pieces are direct children of each face with `preserve-3d`; each face's inverse camera matrix is applied to its pieces so they lie flat when the face is front-on and rotate up/sideways as it tilts (CSS transition for the slow motion) | user: flat 2D when plane flat, rotate up/sideways when plane moves |
 
 **Design decisions (changelog):**
 - **2D boards on a CSS 3D cube, not WebGL/Three.js** — portability (Capacitor/

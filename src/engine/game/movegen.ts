@@ -1,5 +1,6 @@
 import { isFaceId } from '../types';
-import type { Square } from '../types';
+import type { Direction, Square } from '../types';
+import { stepCardinal } from '../cube/transitions';
 import { getPiece } from './board';
 import { BELT_ROWS, BELT_WIDTH, fromBelt, toBelt, wrapCol } from './belt';
 import type { GameConfig } from './config';
@@ -23,6 +24,7 @@ const BISHOP_DELTAS: readonly Delta[] = [
   [1, 1],
 ];
 const KING_DELTAS: readonly Delta[] = [...ROOK_DELTAS, ...BISHOP_DELTAS];
+const QUEEN_DELTAS: readonly Delta[] = [...ROOK_DELTAS, ...BISHOP_DELTAS];
 const KNIGHT_DELTAS: readonly Delta[] = [
   [-2, -1],
   [-2, 1],
@@ -154,6 +156,104 @@ function generateCastling(
 }
 
 /**
+ * Moves for a piece standing on the Top or Bottom face. These faces are plain
+ * 8x8 boards: pieces slide/jump inside the face, and a cardinal move that leaves
+ * an edge steps onto the adjacent belt face.
+ */
+function generateTopBottomMoves(state: GameState, piece: Piece, from: Square): Move[] {
+  const moves: Move[] = [];
+  const add = (to: Square): void => {
+    moves.push({ pieceId: piece.id, from, to, crossesFace: from.face !== to.face });
+  };
+  const inFace = (r: number, c: number): boolean => r >= 0 && r < 8 && c >= 0 && c < 8;
+  const own = (to: Square): boolean => {
+    const target = getPiece(state.board, to);
+    return target !== undefined && target.owner === piece.owner;
+  };
+
+  if (piece.type === 'knight') {
+    for (const [dr, dc] of KNIGHT_DELTAS) {
+      const r = from.row + dr;
+      const c = from.col + dc;
+      if (!inFace(r, c)) continue;
+      const to: Square = { face: from.face, row: r, col: c };
+      if (!own(to)) add(to);
+    }
+    return moves;
+  }
+
+  if (piece.type === 'pawn') {
+    const dir = piece.owner === 'white' ? -1 : 1;
+    const startRow = piece.owner === 'white' ? 6 : 1;
+    const promotionRow = piece.owner === 'white' ? 0 : 7;
+    const pushPawn = (to: Square): void => {
+      const move: Move = { pieceId: piece.id, from, to, crossesFace: false };
+      if (to.row === promotionRow) move.promotion = 'queen';
+      moves.push(move);
+    };
+    const r = from.row + dir;
+    if (inFace(r, from.col)) {
+      const to: Square = { face: from.face, row: r, col: from.col };
+      if (!getPiece(state.board, to)) {
+        pushPawn(to);
+        if (from.row === startRow) {
+          const r2 = from.row + dir * 2;
+          if (inFace(r2, from.col)) {
+            const to2: Square = { face: from.face, row: r2, col: from.col };
+            if (!getPiece(state.board, to2)) pushPawn(to2);
+          }
+        }
+      }
+    }
+    for (const dc of [-1, 1]) {
+      if (!inFace(r, from.col + dc)) continue;
+      const to: Square = { face: from.face, row: r, col: from.col + dc };
+      const target = getPiece(state.board, to);
+      if (target && target.owner !== piece.owner) pushPawn(to);
+    }
+    return moves;
+  }
+
+  const deltas =
+    piece.type === 'rook'
+      ? ROOK_DELTAS
+      : piece.type === 'bishop'
+        ? BISHOP_DELTAS
+        : piece.type === 'queen'
+          ? QUEEN_DELTAS
+          : KING_DELTAS;
+  const sliding = piece.type !== 'king';
+
+  for (const [dr, dc] of deltas) {
+    let r = from.row + dr;
+    let c = from.col + dc;
+    let steps = 0;
+    while (inFace(r, c) && steps < 8) {
+      const to: Square = { face: from.face, row: r, col: c };
+      if (own(to)) break;
+      add(to);
+      if (getPiece(state.board, to)) break;
+      if (!sliding) break;
+      r += dr;
+      c += dc;
+      steps += 1;
+    }
+    // Cardinal move off the edge: step onto the adjacent belt face.
+    if (dr === 0 || dc === 0) {
+      const dir: Direction = r < 0 ? 'UP' : r > 7 ? 'DOWN' : c < 0 ? 'LEFT' : 'RIGHT';
+      const last: Square = {
+        face: from.face,
+        row: from.row + dr * steps,
+        col: from.col + dc * steps,
+      };
+      const res = stepCardinal(last.face, last.row, last.col, dir).square;
+      if (res.face !== from.face && !own(res)) add(res);
+    }
+  }
+  return moves;
+}
+
+/**
  * Pseudo-legal moves for the piece on `from`.
  *
  * Movement is defined on the belt cylinder: horizontal steps wrap around the
@@ -174,6 +274,9 @@ export function generateMoves(
   const piece = getPiece(state.board, from);
   if (!piece) return [];
   if (!options.ignoreCooldown && isOnCooldown(state, piece.id)) return [];
+  if (from.face === 'top' || from.face === 'bottom') {
+    return generateTopBottomMoves(state, piece, from);
+  }
   const belt = toBelt(from);
   if (belt === null) return [];
 

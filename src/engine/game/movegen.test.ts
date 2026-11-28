@@ -128,10 +128,11 @@ describe('pawn', () => {
   });
 });
 
-describe('top/bottom kingdoms are ignored', () => {
-  it('generates no moves for a piece on Top', () => {
+describe('top/bottom kingdoms are playable', () => {
+  it('gives a piece on Top legal moves', () => {
     const from: Square = { face: 'top', row: 4, col: 4 };
-    expect(generateMoves(stateWith([[from, piece('q', 'queen', 'white', 'top')]]), from, OPEN)).toEqual([]);
+    const moves = generateMoves(stateWith([[from, piece('q', 'queen', 'white', 'top')]]), from, OPEN);
+    expect(moves.length).toBeGreaterThan(0);
   });
 });
 
@@ -215,5 +216,30 @@ describe('en passant', () => {
     const state: GameState = { ...base, enPassantTarget: { face: 'north', row: 5, col: 4 } };
     const ep = generateMoves(state, from, OPEN).find((m) => m.enPassant === true);
     expect(ep?.to).toEqual({ face: 'north', row: 5, col: 4 });
+  });
+});
+
+describe('Top/Bottom movement', () => {
+  it('gives a Knight legal moves on the Top face', () => {
+    const from: Square = { face: 'top', row: 4, col: 4 };
+    const state = stateWith([[from, piece('kn', 'knight', 'white', 'top')]]);
+    const moves = generateMoves(state, from, OPEN);
+    expect(moves.length).toBeGreaterThan(0);
+    expect(moves.every((m) => m.to.face === 'top')).toBe(true);
+  });
+
+  it('slides a Rook inside the Bottom face and exits to a belt face', () => {
+    const from: Square = { face: 'bottom', row: 3, col: 3 };
+    const state = stateWith([[from, piece('rk', 'rook', 'white', 'bottom')]]);
+    const moves = generateMoves(state, from, OPEN);
+    expect(moves.some((m) => m.to.face === 'bottom')).toBe(true);
+    expect(moves.some((m) => m.to.face !== 'bottom')).toBe(true);
+  });
+
+  it('advances a pawn on the Top face', () => {
+    const from: Square = { face: 'top', row: 6, col: 0 };
+    const state = stateWith([[from, piece('pw', 'pawn', 'white', 'top')]]);
+    const moves = generateMoves(state, from, OPEN);
+    expect(moves.some((m) => m.to.face === 'top' && m.to.row === 5 && m.to.col === 0)).toBe(true);
   });
 });

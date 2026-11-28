@@ -62,3 +62,22 @@ captures, making 4-of-6 unreachable. Options to decide:
 
 Also to finalize: initial army per kingdom, pawn promotion on a cube, and which
 3 kingdoms each player owns under option 2.
+
+## Rule adjustments (in progress — observed from the visual topology)
+
+After seeing the cube topology in the UI, the designer flagged flaws to fix.
+Current adjustments (captured as config, not hard-coded):
+
+- **Inter-kingdom movement is limited to the four side kingdoms** (North, South,
+  East, West) — the "belt". Only pieces on those faces may cross onto adjacent
+  kingdoms.
+- **Top and Bottom are self-contained**: their pieces stay on their own board and
+  they play a **separate mini-game**. Cross-face logic for Top/Bottom is
+  intentionally not wired yet (to be defined later).
+- Encoded in `src/engine/game/config.ts` as
+  `DEFAULT_CONFIG.interKingdomFaces = ['north','south','east','west']` and
+  `DEFAULT_CONFIG.isolatedFaces = ['top','bottom']`.
+- Open item (Phase 5): the exact movement/rotation rule used when a piece crosses
+  between the side kingdoms, and whether the "belt" is a ring or another shape.
+- Further rule changes pending; the engine is config-driven so rules can be
+  refined without touching UI code.

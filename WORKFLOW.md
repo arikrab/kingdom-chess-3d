@@ -141,6 +141,7 @@ mode select / cooldown HUD / save-load → Capacitor/Tauri hardening.
 | 36 | `feat(engine,ui): knight edge unlock = 14 board moves OR 80 total plies (whichever first)` | tsc + vitest + CDP | [x] |
 | 37 | `fix(engine): knight own-side Top/Bottom entry is unrestricted; row limit only for cross-side entry` | tsc + vitest | [x] |
 | 38 | `feat(ui): start menu (Play / Test rules) + in-app rule-test runner (scenario cards with descriptions, auto-play 1.5s, Stop button)` | tsc + vitest + CDP | [x] |
+| 39 | `feat(engine,ui): belt→Top/Bottom entry crossing, promotion chooser bar, per-piece variation, entry + win scenarios` | tsc + vitest + CDP | [x] |
 
 Post-gate gameplay commits are appended here once Phase 5 begins.
 
@@ -188,6 +189,7 @@ Post-gate gameplay commits are appended here once Phase 5 begins.
 | v0.36 | Knight edge-entry unlock changed to two tiers: 14 moves made in that same Top/Bottom kingdom **or** 80 total plies, whichever comes first. `KNIGHT_EDGE_UNLOCK_BOARD_MOVES`/`KNIGHT_EDGE_UNLOCK_TOTAL_PLIES`; badge now shows `♞ board/14 · total/80` per face and turns `edge open` when either triggers. Tests updated | user: 14 moves on the board, 80 in total unlock |
 | v0.37 | Clarified the knight entry: the regular same-side entry into Top/Bottom is unrestricted (any row from the start). The 14/80 row limit applies only when a Knight crosses from the OPPOSITE side (middle rows 4-6 first, edges after unlock). Badge tooltip explains both. 1 new test (94 total) | user: regular same-side entry, knight can enter freely |
 | v0.38 | In-app test harness: start menu with **Play the game** / **Test the rules**, 7 scripted scenarios each with a plain-language description (rook belt slide, bishop colour, knight seam jump, en passant, castling, promotion, Top playability). Each scenario loads its own position, snaps/keeps a suitable view, auto-plays one move every 1.5s and has a **Stop** button; progress + completion are shown. `?menu=0`/`?face=` skip the menu for QA | user: in-game test scenarios, 1.5s auto-move, stop button, menu + descriptions |
+| v0.39 | Belt → Top/Bottom entry is now generated (King/Rook/Queen slide through their own starting edge; wrong-side entry is refused). Promotion now opens a **chooser bar** (Queen/Rook/Bishop/Knight) instead of auto-queening. Pieces get a stable per-piece tilt/scale/offset for a less mechanical look. 3 new movement tests (97) + 3 new scenarios: Enter Top, Enter Bottom, Win-by-King-capture (with a toast) = 10 scenarios | user: test entry to top/bottom, promotion bar, randomize pieces, win scenarios |
 
 **Design decisions (changelog):**
 - **2D boards on a CSS 3D cube, not WebGL/Three.js** — portability (Capacitor/

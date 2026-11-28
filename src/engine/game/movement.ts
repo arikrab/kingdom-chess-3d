@@ -48,17 +48,24 @@ export function pliesPlayed(state: GameState): number {
 /**
  * Entry rule for the Top and Bottom kingdoms.
  *
- * Each colour's back rank touches one of them: Black's rank-8 edge borders Top
- * and White's rank-1 edge borders Bottom, so a piece may only enter the face on
- * its own starting side. Knights are the exception — they may enter either face,
- * but only the middle rows 3-5 until the edge rows unlock: whichever comes first
- * of KNIGHT_EDGE_UNLOCK_BOARD_MOVES moves made in that kingdom or
+ * A piece's regular entry is through its own starting side: Black's rank-8 edge
+ * borders Top and White's rank-1 edge borders Bottom. Every piece (except Pawns)
+ * may use that side.
+ *
+ * Knights are the exception in two ways: their regular same-side entry is
+ * completely unrestricted, but they may ALSO enter from the other side — where
+ * they are limited to the middle rows 3-5 until the edge rows unlock, whichever
+ * comes first of KNIGHT_EDGE_UNLOCK_BOARD_MOVES moves in that kingdom or
  * KNIGHT_EDGE_UNLOCK_TOTAL_PLIES total plies.
  */
 export function canEnterTopBottom(state: GameState, piece: Piece, to: Square): boolean {
   if (to.face !== 'top' && to.face !== 'bottom') return true;
   if (piece.type === 'pawn') return false;
+  const ownSide = piece.owner === 'white' ? 'bottom' : 'top';
+  // Regular same-side entry is always allowed.
+  if (to.face === ownSide) return true;
   if (piece.type === 'knight') {
+    // Crossing from the opposite side: middle rows first, edges after unlock.
     if (to.row >= 3 && to.row <= 5) return true;
     const boardMoves = state.kingdoms[to.face]?.movesMade ?? 0;
     return (
@@ -66,6 +73,5 @@ export function canEnterTopBottom(state: GameState, piece: Piece, to: Square): b
       pliesPlayed(state) >= KNIGHT_EDGE_UNLOCK_TOTAL_PLIES
     );
   }
-  const ownSide = piece.owner === 'white' ? 'bottom' : 'top';
-  return to.face === ownSide;
+  return false;
 }

@@ -99,6 +99,17 @@ describe('Top/Bottom entry rule', () => {
     }
   });
 
+  it('lets a Knight enter freely through its own side', () => {
+    const state = createBlankGameState();
+    for (const row of [0, 1, 3, 4, 5, 6, 7]) {
+      expect(canEnterTopBottom(state, whiteKnight, { face: 'bottom', row, col: 0 })).toBe(true);
+      expect(canEnterTopBottom(state, blackKnight, { face: 'top', row, col: 0 })).toBe(true);
+    }
+    // The opposite side is still row-limited before the unlock.
+    expect(canEnterTopBottom(state, whiteKnight, { face: 'top', row: 0, col: 0 })).toBe(false);
+    expect(canEnterTopBottom(state, blackKnight, { face: 'bottom', row: 7, col: 0 })).toBe(false);
+  });
+
   it('keeps Knights off the outer rows until 14 board moves or 80 total plies', () => {
     const early = stateWithPlies(13);
     for (const row of [0, 1, 6, 7]) {

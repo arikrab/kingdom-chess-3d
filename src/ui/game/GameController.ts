@@ -133,9 +133,11 @@ export function createGameController(options: {
         ? 'edge open'
         : `${Math.min(boardMoves, KNIGHT_EDGE_UNLOCK_BOARD_MOVES)}/${KNIGHT_EDGE_UNLOCK_BOARD_MOVES} · ${Math.min(plies, KNIGHT_EDGE_UNLOCK_TOTAL_PLIES)}/${KNIGHT_EDGE_UNLOCK_TOTAL_PLIES}`;
       badge.append(icon, count);
+      const ownColor = face === 'top' ? 'Black' : 'White';
+      const otherColor = face === 'top' ? 'White' : 'Black';
       badge.title = unlocked
-        ? 'Knights may enter the edge ranks (1–2 / 7–8)'
-        : `Knights may only enter the middle ranks (4–6) until ${KNIGHT_EDGE_UNLOCK_BOARD_MOVES} moves in this kingdom or ${KNIGHT_EDGE_UNLOCK_TOTAL_PLIES} total moves`;
+        ? `${otherColor} Knights may now enter the edge ranks (1–2 / 7–8) here; ${ownColor} Knights enter freely`
+        : `${otherColor} Knights may only enter the middle ranks (4–6) here until ${KNIGHT_EDGE_UNLOCK_BOARD_MOVES} moves in this kingdom or ${KNIGHT_EDGE_UNLOCK_TOTAL_PLIES} total moves; ${ownColor} Knights enter freely`;
       host.appendChild(badge);
     }
   }

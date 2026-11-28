@@ -70,21 +70,16 @@ function frontFaceId(rotation: CubeRotation): FaceId {
   return best;
 }
 
-interface PadItem {
-  readonly glyph: string;
-  readonly title: string;
-  readonly onClick: () => void;
-}
-
 /**
- * Drag-to-rotate, wheel zoom, nudge/turn pads (incl. Z roll), snap/focus and the
- * on-screen HUD. The view rotation state lives here; transforms are applied to
- * the cube element. Pitch is intentionally unclamped so vertical rotation can
+ * Drag-to-rotate, wheel zoom, a spatial D-pad around the board (U/D/L/R + Z
+ * roll), a step-size toggle (15° "nudge" vs 90° "whole face"), snap/focus and
+ * the on-screen HUD. Pitch is intentionally unclamped so vertical rotation can
  * continue indefinitely.
  */
 export function createCubeControls(options: CubeControlsOptions): CubeControls {
   const { cube, scene } = options;
   let rotation: ViewRotation = options.initialRotation ?? { ...HOME_VIEW };
+  let step = NUDGE;
   let zoom = 1;
   let autoRotate = false;
   let rafId: number | null = null;
@@ -104,26 +99,36 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
   const status = document.createElement('div');
   status.className = 'status';
 
+  // Spatial D-pad positioned around the board.
+  const dpad = document.createElement('div');
+  dpad.className = 'dpad';
+  dpad.append(
+    makeDpadButton('up', '↑', 'Rotate up', () => rotateBy(step, 0, 0)),
+    makeDpadButton('down', '↓', 'Rotate down', () => rotateBy(-step, 0, 0)),
+    makeDpadButton('left', '←', 'Rotate left', () => rotateBy(0, -step, 0)),
+    makeDpadButton('right', '→', 'Rotate right', () => rotateBy(0, step, 0)),
+  );
+
   const controls = document.createElement('div');
   controls.className = 'controls';
 
-  const nudgePad = makePad('Nudge', [
-    { glyph: '↑', title: 'Nudge up 15°', onClick: () => rotateBy(NUDGE, 0, 0) },
-    { glyph: '↓', title: 'Nudge down 15°', onClick: () => rotateBy(-NUDGE, 0, 0) },
-    { glyph: '←', title: 'Nudge left 15°', onClick: () => rotateBy(0, -NUDGE, 0) },
-    { glyph: '→', title: 'Nudge right 15°', onClick: () => rotateBy(0, NUDGE, 0) },
-    { glyph: '⟲', title: 'Roll Z counter-clockwise 15°', onClick: () => rotateBy(0, 0, NUDGE) },
-    { glyph: '⟳', title: 'Roll Z clockwise 15°', onClick: () => rotateBy(0, 0, -NUDGE) },
-  ]);
+  // Step-size toggle: "little bit" vs "whole face".
+  const nudgeChip = makeChip('15° nudge');
+  const turnChip = makeChip('90° face');
+  nudgeChip.title = 'Small steps (15°)';
+  turnChip.title = 'Whole-face steps (90°)';
+  nudgeChip.addEventListener('click', () => setStep(NUDGE));
+  turnChip.addEventListener('click', () => setStep(TURN));
+  const stepPad = makePad('Step', [nudgeChip, turnChip]);
 
-  const turnPad = makePad('Turn 90°', [
-    { glyph: '⇑', title: 'Turn up 90°', onClick: () => rotateBy(TURN, 0, 0) },
-    { glyph: '⇓', title: 'Turn down 90°', onClick: () => rotateBy(-TURN, 0, 0) },
-    { glyph: '⇐', title: 'Turn left 90°', onClick: () => rotateBy(0, -TURN, 0) },
-    { glyph: '⇒', title: 'Turn right 90°', onClick: () => rotateBy(0, TURN, 0) },
-    { glyph: '⟲', title: 'Rotate board Z 90° counter-clockwise', onClick: () => rotateBy(0, 0, TURN) },
-    { glyph: '⟳', title: 'Rotate board Z 90° clockwise', onClick: () => rotateBy(0, 0, -TURN) },
-  ]);
+  // Z roll (rotate the board in its own plane).
+  const zCcw = makeChip('⟲');
+  const zCw = makeChip('⟳');
+  zCcw.title = 'Roll board Z counter-clockwise';
+  zCw.title = 'Roll board Z clockwise';
+  zCcw.addEventListener('click', () => rotateBy(0, 0, step));
+  zCw.addEventListener('click', () => rotateBy(0, 0, -step));
+  const zPad = makePad('Board Z', [zCcw, zCw]);
 
   const faceRow = document.createElement('div');
   faceRow.className = 'btn-row';
@@ -146,16 +151,15 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
 
   const hint = document.createElement('div');
   hint.className = 'hint';
-  hint.textContent =
-    'Drag to rotate · scroll to zoom · keys 1–6 snap · arrows nudge (Shift = 90°) · Z/X roll';
+  hint.textContent = 'Drag to rotate · scroll to zoom · arrows use the selected step · keys 1–6 snap';
 
-  controls.append(nudgePad, turnPad, faceRow, toggleRow, hint);
-  hud.append(brand, status, controls);
+  controls.append(stepPad, zPad, faceRow, toggleRow, hint);
+  hud.append(brand, status, dpad, controls);
 
   // ---- transform ----
   function applyTransform(animate: boolean): void {
     cube.style.transition = animate
-      ? 'transform 0.45s cubic-bezier(0.22, 0.85, 0.2, 1)'
+      ? 'transform 0.4s cubic-bezier(0.22, 0.85, 0.2, 1)'
       : 'none';
     cube.style.transform = `scale(${zoom}) ${viewRotationToCss(rotation)}`;
     updateStatus();
@@ -174,6 +178,12 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
       rotateZ: rotation.rotateZ + deltaZ,
     };
     applyTransform(true);
+  }
+
+  function setStep(next: number): void {
+    step = next;
+    nudgeChip.classList.toggle('is-active', step === NUDGE);
+    turnChip.classList.toggle('is-active', step === TURN);
   }
 
   function snapTo(face: FaceId): void {
@@ -211,8 +221,8 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
 
   function updateStatus(): void {
     const front = frontFaceId(rotation);
-    const roll = Math.round(rotation.rotateZ);
-    status.textContent = `Front: ${FACE_LABELS[front]} · Roll ${((roll % 360) + 360) % 360}°`;
+    const roll = ((Math.round(rotation.rotateZ) % 360) + 360) % 360;
+    status.textContent = `Front: ${FACE_LABELS[front]} · Roll ${roll}°`;
     for (const [face, btn] of faceButtons) {
       btn.classList.toggle('is-active', activeFace === face);
     }
@@ -274,32 +284,32 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
       event.preventDefault();
       return;
     }
-    const step = event.shiftKey ? TURN : NUDGE;
+    const amount = event.shiftKey ? TURN : step;
     switch (event.key) {
       case 'ArrowUp':
-        rotateBy(step, 0, 0);
+        rotateBy(amount, 0, 0);
         event.preventDefault();
         break;
       case 'ArrowDown':
-        rotateBy(-step, 0, 0);
+        rotateBy(-amount, 0, 0);
         event.preventDefault();
         break;
       case 'ArrowLeft':
-        rotateBy(0, -step, 0);
+        rotateBy(0, -amount, 0);
         event.preventDefault();
         break;
       case 'ArrowRight':
-        rotateBy(0, step, 0);
+        rotateBy(0, amount, 0);
         event.preventDefault();
         break;
       case 'z':
       case 'Z':
-        rotateBy(0, 0, step);
+        rotateBy(0, 0, amount);
         event.preventDefault();
         break;
       case 'x':
       case 'X':
-        rotateBy(0, 0, -step);
+        rotateBy(0, 0, -amount);
         event.preventDefault();
         break;
       default:
@@ -314,6 +324,7 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
   scene.addEventListener('wheel', onWheel, { passive: false });
   window.addEventListener('keydown', onKeyDown);
 
+  setStep(NUDGE);
   applyTransform(false);
 
   return {
@@ -341,7 +352,24 @@ function makeButton(label: string): HTMLButtonElement {
   return btn;
 }
 
-function makePad(labelText: string, items: readonly PadItem[]): HTMLElement {
+function makeChip(label: string): HTMLButtonElement {
+  const btn = makeButton(label);
+  btn.classList.add('btn--chip');
+  return btn;
+}
+
+function makeDpadButton(side: string, glyph: string, title: string, onClick: () => void): HTMLButtonElement {
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = `dpad-btn dpad-${side}`;
+  btn.textContent = glyph;
+  btn.title = title;
+  btn.setAttribute('aria-label', title);
+  btn.addEventListener('click', onClick);
+  return btn;
+}
+
+function makePad(labelText: string, buttons: readonly HTMLButtonElement[]): HTMLElement {
   const pad = document.createElement('div');
   pad.className = 'pad';
 
@@ -352,16 +380,7 @@ function makePad(labelText: string, items: readonly PadItem[]): HTMLElement {
 
   const row = document.createElement('div');
   row.className = 'pad-buttons';
-  for (const item of items) {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'btn btn--icon';
-    btn.textContent = item.glyph;
-    btn.title = item.title;
-    btn.setAttribute('aria-label', item.title);
-    btn.addEventListener('click', item.onClick);
-    row.appendChild(btn);
-  }
+  row.append(...buttons);
   pad.appendChild(row);
 
   return pad;

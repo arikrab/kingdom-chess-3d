@@ -147,6 +147,7 @@ mode select / cooldown HUD / save-load → Capacitor/Tauri hardening.
 | 42 | `feat(ui,engine): last-move start/end tiles, last-plane highlight, black view flip, play-as White/Black/Random, Top/Bottom backward-capture lock` | tsc + vitest + CDP | [x] |
 | 43 | `fix(engine): Knights may only enter Top/Bottom on middle rows until the edge unlock (blocks Ng8->Te1 King grab) + regression test` | tsc + vitest | [x] |
 | 44 | `fix(engine): Top/Bottom entries before unlock must land on the same-colour side (blocks Black King Ne8->Te1 White-side capture) + regression tests` | tsc + vitest | [x] |
+| 45 | `fix(engine,ui): same-colour-side exit from Top/Bottom (blocks Black King Be8->Ne1) + stalemate/no-moves draw detection + self-play test` | tsc + vitest + build | [x] |
 
 Post-gate gameplay commits are appended here once Phase 5 begins.
 
@@ -200,6 +201,7 @@ Post-gate gameplay commits are appended here once Phase 5 begins.
 | v0.42 | Last-move visibility: start tile amber / end tile blue, and the HUD plane button + face of where the move landed are highlighted. Playing as Black flips snapped boards 180° so the plane switcher shows your side. Bot games let you **Play as White / Black / Random**. New rule: pieces on Top/Bottom may not capture backwards out onto the belt until both colours have a piece on Top/Bottom. 2 tests (105) | user: last move highlight, last plane highlight, black view flip, backward-capture rule, colour choice |
 | v0.43 | Fixed an impossible-feeling move (black Ng8 jumping onto the Top face's rank 1 to grab the White King on turn 2): Knights may now only enter Top/Bottom on the middle ranks (3-5) until the 14-board-move / 80-ply edge unlock, on both sides. Regression test for the exact Ng8->Te1 move (106 tests). Knight-entry scenario now runs after the unlock | user: Nd2->Nd4 / Ng8->Te1 x should be impossible |
 | v0.44 | Fixed the same class of breach for non-Knights (Black King Ne8 stepping across to the Top face's White-side e1 and capturing the White King). Before the Top/Bottom unlock a piece may only enter on its OWN starting side of that face (Black ranks 7-8 = rows 0-1, White ranks 1-2 = rows 6-7); the opponent side opens only after 14 moves in that kingdom or 80 total plies. 2 regression tests (109) | user: other side can't automatically capture, a play/unlock is needed |
+| v0.45 | Closed the mirror breach: a piece EXITING Top/Bottom onto the belt must also land on its own starting side until the source kingdom unlocks (blocks Black King Be8->Ne1 grabbing the North rank-1 King). Added `hasLegalMoves` + UI 'No legal moves — game over (draw)' detection (bot/self-play can reach a no-move position), and a deterministic 80-ply bot-vs-bot self-play test. 3 regression tests (112) | user: same rules on the bottom, play against yourself, check errors after the game |
 
 **Design decisions (changelog):**
 - **2D boards on a CSS 3D cube, not WebGL/Three.js** — portability (Capacitor/

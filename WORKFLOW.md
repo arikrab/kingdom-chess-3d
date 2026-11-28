@@ -110,6 +110,7 @@ mode select / cooldown HUD / save-load → Capacitor/Tauri hardening.
 | 5 | `feat(ui): rotatable CSS 3D cube with 6 boards + drag/snap controls` | tsc + CDP drag test + screenshots | [x] |
 | 6 | `chore(qa): USER QA GATE — visible rotatable cube sign-off` | User sign-off | [x] |
 | 7 | `feat(ui): z-axis roll + nudge/turn pads; unclamp pitch` | tsc + vitest + CDP | [x] |
+| 8 | `feat(ui): spatial D-pad around board + 15°/90° step toggle` | tsc + vitest + CDP + mobile | [x] |
 
 Post-gate gameplay commits are appended here once Phase 5 begins.
 
@@ -125,6 +126,7 @@ Post-gate gameplay commits are appended here once Phase 5 begins.
 | v0.4 | CSS 3D cube: 6× 8×8 boards, drag-rotate, snap/focus, zoom, keyboard, auto-rotate | the hard-gate deliverable |
 | v0.5 | User QA sign-off on visible rotatable cube | unlocks gameplay |
 | v0.6 | Z-axis roll, nudge/turn control pads (↑↓←→ + Z), unclamped pitch | finer cube control per user QA feedback |
+| v0.7 | Rotate arrows moved to the four sides of the board (D-pad) + 15°/90° step toggle + mobile responsive layout | buttons should match the board sides, not a line |
 
 **Design decisions (changelog):**
 - **2D boards on a CSS 3D cube, not WebGL/Three.js** — portability (Capacitor/

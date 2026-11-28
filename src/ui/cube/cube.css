@@ -155,32 +155,32 @@ body {
 }
 /* Strips sit just OUTSIDE the board edge (negative offsets). */
 .edge-indicator.edge-top {
-  top: -12px;
+  top: -24px;
   left: 0;
   right: 0;
-  height: 12px;
-  border-radius: 6px 6px 0 0;
+  height: 24px;
+  border-radius: 8px 8px 0 0;
 }
 .edge-indicator.edge-bottom {
-  bottom: -12px;
+  bottom: -24px;
   left: 0;
   right: 0;
-  height: 12px;
-  border-radius: 0 0 6px 6px;
+  height: 24px;
+  border-radius: 0 0 8px 8px;
 }
 .edge-indicator.edge-left {
-  left: -12px;
+  left: -24px;
   top: 0;
   bottom: 0;
-  width: 12px;
-  border-radius: 6px 0 0 6px;
+  width: 24px;
+  border-radius: 8px 0 0 8px;
 }
 .edge-indicator.edge-right {
-  right: -12px;
+  right: -24px;
   top: 0;
   bottom: 0;
-  width: 12px;
-  border-radius: 0 6px 6px 0;
+  width: 24px;
+  border-radius: 0 8px 8px 0;
 }
 
 /* ---------- HUD ---------- */

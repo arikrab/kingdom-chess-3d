@@ -1,0 +1,33 @@
+# Kingdoms — Cube Chess
+
+Multi-platform Cube Chess. Six 8×8 "Kingdom" boards mapped to the faces of a cube.
+
+## Stack
+
+- **Engine**: pure TypeScript (strict, zero DOM/CSS) + Vitest.
+- **View**: Vite + TypeScript + CSS 3D transforms (`perspective`, `preserve-3d`,
+  `translateZ`, `rotateX`, `rotateY`). No WebGL/Three.js.
+- **Portability**: `base: './'` keeps the build self-contained for later
+  Capacitor (Android/iOS) and Tauri (desktop) wrapping without engine changes.
+
+## Commands
+
+```bash
+npm install
+npm run dev          # dev server (default http://localhost:5173)
+npm run typecheck    # strict TS across app + DOM-free engine configs
+npm test             # Vitest (node env for engine)
+npm run build        # typecheck + production build
+```
+
+## Hard Gate
+
+No gameplay work starts until a **visible, rotatable CSS 3D cube** with 6 empty
+8×8 boards renders and passes **User QA** (see `WORKFLOW.md`).
+
+## Layout
+
+- `src/engine/` — pure engine (cube topology + rotation now; gameplay later).
+- `src/ui/` — CSS 3D cube and 2D board presentation.
+- `.agents/skills/` — reusable agent skills.
+- `WORKFLOW.md` — task breakdown, QA gates, commit checkpoints, change log.

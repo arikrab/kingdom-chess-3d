@@ -96,9 +96,9 @@ export function createGameController(options: {
       const span = document.createElement('span');
       span.className = `piece ${piece.owner}`;
       span.textContent = FILLED[piece.type];
-      // Box bottom sits on the tile centre (box height is 9% of the face).
+      // Centred on the tile (the glyph is centred, so it reads centred from above).
       span.style.left = `${col * 12.5}%`;
-      span.style.top = `${(row + 0.5) * 12.5 - 9}%`;
+      span.style.top = `${row * 12.5}%`;
       face.appendChild(span);
     }
   }

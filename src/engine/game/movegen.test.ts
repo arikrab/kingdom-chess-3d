@@ -243,3 +243,28 @@ describe('Top/Bottom movement', () => {
     expect(moves.some((m) => m.to.face === 'top' && m.to.row === 5 && m.to.col === 0)).toBe(true);
   });
 });
+
+describe('Top/Bottom entry from the belt', () => {
+  it('lets a White Rook slide down into Bottom from its own side', () => {
+    const from: Square = { face: 'north', row: 6, col: 0 };
+    const state = stateWith([[from, piece('rk', 'rook', 'white', 'north')]]);
+    const moves = generateMoves(state, from, OPEN);
+    expect(moves.some((m) => m.to.face === 'bottom' && m.to.row === 3 && m.to.col === 0)).toBe(
+      true,
+    );
+  });
+
+  it('lets a Black Queen slide up into Top from its own side', () => {
+    const from: Square = { face: 'north', row: 1, col: 0 };
+    const state = stateWith([[from, piece('q', 'queen', 'black', 'north')]]);
+    const moves = generateMoves(state, from, OPEN);
+    expect(moves.some((m) => m.to.face === 'top' && m.to.row === 3 && m.to.col === 0)).toBe(true);
+  });
+
+  it('does not let a White Rook enter Top (wrong side)', () => {
+    const from: Square = { face: 'north', row: 1, col: 4 };
+    const state = stateWith([[from, piece('rk', 'rook', 'white', 'north')]]);
+    const moves = generateMoves(state, from, OPEN);
+    expect(moves.some((m) => m.to.face === 'top')).toBe(false);
+  });
+});

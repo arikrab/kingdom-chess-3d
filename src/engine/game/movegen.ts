@@ -5,7 +5,7 @@ import { getPiece } from './board';
 import { BELT_ROWS, BELT_WIDTH, fromBelt, toBelt, wrapCol } from './belt';
 import type { GameConfig } from './config';
 import { isOnCooldown } from './cooldown';
-import { canCrossBoundary } from './movement';
+import { canCrossBoundary, canEnterTopBottom } from './movement';
 import { otherPlayer } from './turn';
 import type { GameState, Move, Piece, PlayerColor } from './types';
 
@@ -254,6 +254,45 @@ function generateTopBottomMoves(state: GameState, piece: Piece, from: Square): M
 }
 
 /**
+ * Extra moves that let a belt King/Rook/Queen slide through its own starting
+ * edge onto the Top or Bottom kingdom (the entry rule lives in
+ * canEnterTopBottom). The belt ray itself stops at the edge.
+ */
+function addTopBottomEntryMoves(
+  moves: Move[],
+  state: GameState,
+  piece: Piece,
+  from: Square,
+): void {
+  if (piece.type !== 'rook' && piece.type !== 'queen' && piece.type !== 'king') return;
+  const oneStep = piece.type === 'king';
+  for (const dir of ['UP', 'DOWN'] as const) {
+    let cur: Square = from;
+    let d: Direction = dir;
+    for (let i = 0; i < 32; i += 1) {
+      const res = stepCardinal(cur.face, cur.row, cur.col, d);
+      const next = res.square;
+      const target = getPiece(state.board, next);
+      if (next.face === 'top' || next.face === 'bottom') {
+        if (!canEnterTopBottom(state, piece, next)) break;
+        if (target && target.owner === piece.owner) break;
+        moves.push({ pieceId: piece.id, from, to: next, crossesFace: true });
+        if (target) break;
+        cur = next;
+        d = res.direction;
+        if (oneStep) break;
+        continue;
+      }
+      // Still inside the belt: only walk through empty squares to the edge.
+      if (target) break;
+      cur = next;
+      d = res.direction;
+      if (oneStep) break;
+    }
+  }
+}
+
+/**
  * Pseudo-legal moves for the piece on `from`.
  *
  * Movement is defined on the belt cylinder: horizontal steps wrap around the
@@ -377,5 +416,6 @@ export function generateMoves(
       steps += 1;
     }
   }
+  addTopBottomEntryMoves(moves, state, piece, from);
   return moves;
 }

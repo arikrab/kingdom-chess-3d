@@ -4,6 +4,7 @@ import { createCubeControls } from './cube/CubeControls';
 import { createCubeScene } from './cube/CubeScene';
 import { createDemoGame } from './game/demo';
 import { createGameController } from './game/GameController';
+import { TEST_SCENARIOS } from './game/testScenarios';
 import { createMenu } from './menu';
 import './cube/cube.css';
 import './game/game.css';
@@ -53,6 +54,9 @@ const faceParam = params.get('face');
 if (isFaceId(faceParam)) {
   controls.snapTo(faceParam);
 }
+// QA/debug hook used by the automated UI checks.
+(window as unknown as { kingdoms?: unknown }).kingdoms = { game, controls, scenarios: TEST_SCENARIOS };
+
 const skipMenu = faceParam !== null || params.get('menu') === '0';
 if (skipMenu) {
   menu.hide();

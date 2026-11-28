@@ -35,6 +35,28 @@ function label(square: Square): string {
   return `${FACE_ABBR[square.face]}${String.fromCharCode(97 + square.col)}${8 - square.row}`;
 }
 
+/** Stable per-piece visual variation so the set does not look mechanically flat. */
+function hashString(value: string): number {
+  let h = 2166136261;
+  for (const ch of value) {
+    h ^= ch.charCodeAt(0);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+function jitter(id: string, salt: number, range: number): number {
+  const h = hashString(`${id}:${salt}`);
+  return ((h % 2000) / 1000 - 1) * range;
+}
+
+const PROMOTION_CHOICES: readonly { type: PieceType; glyph: string; label: string }[] = [
+  { type: 'queen', glyph: '♛', label: 'Queen' },
+  { type: 'rook', glyph: '♜', label: 'Rook' },
+  { type: 'bishop', glyph: '♝', label: 'Bishop' },
+  { type: 'knight', glyph: '♞', label: 'Knight' },
+];
+
 export interface GameController {
   readonly element: HTMLElement;
   onTap(square: Square): void;
@@ -68,6 +90,55 @@ export function createGameController(options: {
   const list = document.createElement('ol');
   list.className = 'move-log-list';
   element.append(title, list);
+
+  const promotionBar = document.createElement('div');
+  promotionBar.className = 'promotion-bar';
+  promotionBar.hidden = true;
+  document.body.append(promotionBar);
+
+  const winToast = document.createElement('div');
+  winToast.className = 'win-toast';
+  winToast.hidden = true;
+  document.body.append(winToast);
+  let toastTimer: number | undefined;
+
+  function showWinToast(text: string): void {
+    winToast.textContent = text;
+    winToast.hidden = false;
+    if (toastTimer !== undefined) window.clearTimeout(toastTimer);
+    toastTimer = window.setTimeout(() => {
+      winToast.hidden = true;
+    }, 3200);
+  }
+
+  function showPromotionBar(move: Move): void {
+    promotionBar.replaceChildren();
+    const heading = document.createElement('div');
+    heading.className = 'promotion-title';
+    heading.textContent = 'Promotion — choose a piece';
+    promotionBar.append(heading);
+    const row = document.createElement('div');
+    row.className = 'promotion-choices';
+    for (const choice of PROMOTION_CHOICES) {
+      const btn = document.createElement('button');
+      btn.className = 'promotion-choice';
+      btn.title = choice.label;
+      const glyph = document.createElement('span');
+      glyph.className = 'promotion-glyph';
+      glyph.textContent = choice.glyph;
+      const name = document.createElement('span');
+      name.className = 'promotion-label';
+      name.textContent = choice.label;
+      btn.append(glyph, name);
+      btn.addEventListener('click', () => {
+        promotionBar.hidden = true;
+        applyAndRender({ ...move, promotion: choice.type });
+      });
+      row.append(btn);
+    }
+    promotionBar.append(row);
+    promotionBar.hidden = false;
+  }
 
   function squareEl(square: Square): HTMLElement | null {
     return cube.querySelector<HTMLElement>(
@@ -107,6 +178,10 @@ export function createGameController(options: {
       // Centred on the tile (the glyph is centred, so it reads centred from above).
       span.style.left = `${col * 12.5}%`;
       span.style.top = `${row * 12.5}%`;
+      span.style.setProperty('--piece-tilt', `${jitter(piece.id, 1, 2.6).toFixed(2)}deg`);
+      span.style.setProperty('--piece-scale', `${(1 + jitter(piece.id, 2, 0.05)).toFixed(3)}`);
+      span.style.setProperty('--piece-dx', `${jitter(piece.id, 3, 2.2).toFixed(2)}%`);
+      span.style.setProperty('--piece-dy', `${jitter(piece.id, 4, 2.2).toFixed(2)}%`);
       face.appendChild(span);
     }
   }
@@ -167,7 +242,8 @@ export function createGameController(options: {
   function applyAndRender(move: Move): void {
     const movingPiece = state.board[squareKey(move.from)];
     if (!movingPiece) return;
-    const captured = state.board[squareKey(move.to)] !== undefined || move.enPassant === true;
+    const capturedPiece = state.board[squareKey(move.to)];
+    const captured = capturedPiece !== undefined || move.enPassant === true;
     state = applyMove(state, move, config).state;
     selected = null;
     legalMoves = [];
@@ -175,11 +251,18 @@ export function createGameController(options: {
     renderUnlockCounters();
     highlight();
     appendLog(movingPiece, move, captured);
+    if (capturedPiece?.type === 'king') {
+      showWinToast('♚ King captured — that kingdom is won!');
+    }
   }
 
   function onTap(square: Square): void {
     const move = legalMoves.find((m) => sameSquare(m.to, square));
     if (move) {
+      if (move.promotion !== undefined) {
+        showPromotionBar(move);
+        return;
+      }
       applyAndRender(move);
       return;
     }

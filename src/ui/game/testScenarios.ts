@@ -101,10 +101,40 @@ export const TEST_SCENARIOS: readonly TestScenario[] = [
   {
     id: 'promotion',
     title: 'Promotion',
-    description: 'A Pawn reaching the far rank is promoted — this engine promotes it to a Queen.',
+    description: 'A Pawn reaching the far rank is promoted. In normal play a chooser bar lets you pick Queen / Rook / Bishop / Knight — the test runner auto-picks Queen.',
     state: position([{ face: 'north', row: 1, col: 0, type: 'pawn', owner: 'white' }]),
     snapFace: 'north',
     steps: [{ from: sq('north', 1, 0), to: sq('north', 0, 0) }],
+  },
+  {
+    id: 'enter-top',
+    title: 'Enter the Top kingdom (own side)',
+    description:
+      "A Black Queen slides up through Black's own edge (rank 8) and continues onto the Top kingdom. Pieces may only enter Top/Bottom from their own starting side.",
+    state: position([{ face: 'north', row: 1, col: 0, type: 'queen', owner: 'black' }]),
+    snapFace: 'top',
+    steps: [{ from: sq('north', 1, 0), to: sq('top', 3, 0) }],
+  },
+  {
+    id: 'enter-bottom',
+    title: 'Enter the Bottom kingdom (own side)',
+    description:
+      "A White Rook slides down through White's own edge (rank 1) onto the Bottom kingdom.",
+    state: position([{ face: 'north', row: 6, col: 0, type: 'rook', owner: 'white' }]),
+    snapFace: 'bottom',
+    steps: [{ from: sq('north', 6, 0), to: sq('bottom', 3, 0) }],
+  },
+  {
+    id: 'win-king-capture',
+    title: 'Win: capture the King',
+    description:
+      'Capturing a King on its kingdom wins that kingdom. Win 4 kingdoms to take the game; a 3-3 tie is broken by total Kings captured.',
+    state: position([
+      { face: 'north', row: 4, col: 4, type: 'queen', owner: 'white' },
+      { face: 'north', row: 4, col: 6, type: 'king', owner: 'black' },
+    ]),
+    snapFace: 'north',
+    steps: [{ from: sq('north', 4, 4), to: sq('north', 4, 6) }],
   },
   {
     id: 'top-move',

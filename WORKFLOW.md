@@ -133,6 +133,7 @@ mode select / cooldown HUD / save-load → Capacitor/Tauri hardening.
 | 28 | `fix(ui): pieces lie flat on their kingdom (bottom parallel), centred, tilt-driven lift slide` | tsc + vitest + CDP | [x] |
 | 29 | `feat(ui): populate all four belt kingdoms with full armies (White N/S, Black E/W)` | tsc + vitest + CDP | [x] |
 | 30 | `feat(ui): populate every belt kingdom with both colours (full chess set per face)` | tsc + vitest + CDP | [x] |
+| 31 | `feat(engine): switch top/bottom layout + Top/Bottom entry rule (colour side, knight rows, 20-ply unlock)` | tsc + vitest | [x] |
 
 Post-gate gameplay commits are appended here once Phase 5 begins.
 
@@ -172,6 +173,7 @@ Post-gate gameplay commits are appended here once Phase 5 begins.
 | v0.28 | Pieces lie flat on their kingdom (bottom edge parallel to the board), centred on the tile so a top-down view is centred; they rotate in 3D with the board and lift a little as it tilts, with a 0.5s eased transition for the slide. Billboard/pitch removed | user: bottom always parallel to kingdom, slide on angle change, centre from above |
 | v0.29 | Starting position: a full 16-piece army on every belt kingdom, alternating around the ring (White North+South, Black East+West), each King's `homeKingdomId` = its face. 64 pieces total, Top/Bottom empty | user: populate NSWE planes with all chess pieces |
 | v0.30 | Corrected starting position: every N/S/E/W kingdom holds a complete standard chess set (White ranks 1-2, Black ranks 7-8) = 32 pieces per face, 128 total. 64 White / 64 Black, Top/Bottom empty | user: populate each kingdom with black AND white pieces |
+| v0.31 | Top/Bottom fairness: belt layout switched so White's back rank is on the Top edge and Black's on the Bottom edge, giving each colour one Top/Bottom entry side. New `canEnterTopBottom` rule (White→Top, Black→Bottom; Knights either face but only rows 3-5 until 20 plies, then outer rows 0-1/6-7 too) with 5 tests (90 total). Movegen wiring for Top/Bottom crossing is next | user: switch top/bottom layout, entry rule for pieces and knights |
 
 **Design decisions (changelog):**
 - **2D boards on a CSS 3D cube, not WebGL/Three.js** — portability (Capacitor/

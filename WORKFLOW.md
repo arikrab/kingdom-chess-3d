@@ -132,6 +132,7 @@ mode select / cooldown HUD / save-load → Capacitor/Tauri hardening.
 | 27 | `fix(ui): anchor pieces by bottom at tile centre, lift above board, fade away-facing pieces` | tsc + vitest + CDP | [x] |
 | 28 | `fix(ui): pieces lie flat on their kingdom (bottom parallel), centred, tilt-driven lift slide` | tsc + vitest + CDP | [x] |
 | 29 | `feat(ui): populate all four belt kingdoms with full armies (White N/S, Black E/W)` | tsc + vitest + CDP | [x] |
+| 30 | `feat(ui): populate every belt kingdom with both colours (full chess set per face)` | tsc + vitest + CDP | [x] |
 
 Post-gate gameplay commits are appended here once Phase 5 begins.
 
@@ -170,6 +171,7 @@ Post-gate gameplay commits are appended here once Phase 5 begins.
 | v0.27 | Pieces anchored by the bottom at the tile centre and lifted 8px off the board (`translateZ`) so they stand above the kingdom instead of clipping inside the cube; pieces fade out on faces turned away to stop edge sprites | user: pieces stationed above, bottom glued to tile centre, not inside the cube |
 | v0.28 | Pieces lie flat on their kingdom (bottom edge parallel to the board), centred on the tile so a top-down view is centred; they rotate in 3D with the board and lift a little as it tilts, with a 0.5s eased transition for the slide. Billboard/pitch removed | user: bottom always parallel to kingdom, slide on angle change, centre from above |
 | v0.29 | Starting position: a full 16-piece army on every belt kingdom, alternating around the ring (White North+South, Black East+West), each King's `homeKingdomId` = its face. 64 pieces total, Top/Bottom empty | user: populate NSWE planes with all chess pieces |
+| v0.30 | Corrected starting position: every N/S/E/W kingdom holds a complete standard chess set (White ranks 1-2, Black ranks 7-8) = 32 pieces per face, 128 total. 64 White / 64 Black, Top/Bottom empty | user: populate each kingdom with black AND white pieces |
 
 **Design decisions (changelog):**
 - **2D boards on a CSS 3D cube, not WebGL/Three.js** — portability (Capacitor/

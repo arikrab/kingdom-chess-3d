@@ -66,16 +66,16 @@ describe('Top/Bottom entry rule', () => {
   const blackRook: Piece = { id: 'br', type: 'rook', owner: 'black', originKingdomId: 'north' };
   const whitePawn: Piece = { id: 'wp', type: 'pawn', owner: 'white', originKingdomId: 'north' };
 
-  it('lets White enter Top but not Bottom', () => {
+  it('lets White enter Bottom but not Top', () => {
     const state = createBlankGameState();
-    expect(canEnterTopBottom(state, whiteRook, { face: 'top', row: 0, col: 0 })).toBe(true);
-    expect(canEnterTopBottom(state, whiteRook, { face: 'bottom', row: 7, col: 0 })).toBe(false);
+    expect(canEnterTopBottom(state, whiteRook, { face: 'bottom', row: 7, col: 0 })).toBe(true);
+    expect(canEnterTopBottom(state, whiteRook, { face: 'top', row: 0, col: 0 })).toBe(false);
   });
 
-  it('lets Black enter Bottom but not Top', () => {
+  it('lets Black enter Top but not Bottom', () => {
     const state = createBlankGameState();
-    expect(canEnterTopBottom(state, blackRook, { face: 'bottom', row: 7, col: 0 })).toBe(true);
-    expect(canEnterTopBottom(state, blackRook, { face: 'top', row: 0, col: 0 })).toBe(false);
+    expect(canEnterTopBottom(state, blackRook, { face: 'top', row: 0, col: 0 })).toBe(true);
+    expect(canEnterTopBottom(state, blackRook, { face: 'bottom', row: 7, col: 0 })).toBe(false);
   });
 
   it('never lets pawns enter Top or Bottom', () => {

@@ -58,6 +58,6 @@ export function canEnterTopBottom(state: GameState, piece: Piece, to: Square): b
     if (to.row >= 3 && to.row <= 5) return true;
     return pliesPlayed(state) >= TOP_BOTTOM_KNIGHT_UNLOCK_PLIES;
   }
-  const ownSide = piece.owner === 'white' ? 'top' : 'bottom';
+  const ownSide = piece.owner === 'white' ? 'bottom' : 'top';
   return to.face === ownSide;
 }

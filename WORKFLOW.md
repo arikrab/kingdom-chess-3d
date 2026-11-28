@@ -62,7 +62,7 @@ Each batch follows the **verify loop** (§4). Status: `[ ]` pending, `[x]` done,
 | rotation | `src/engine/cube/rotation.ts` | faces → snap table | snap maps face normal to +z | Engine Coder |
 | tests | `*.test.ts` | engine → suite | §4 required suites green | QA Verifier |
 
-### Phase 3 — CSS 3D cube UI  `[ ]`
+### Phase 3 — CSS 3D cube UI  `[x]`
 | Task | Module | In → Out | Acceptance | Role |
 |---|---|---|---|---|
 | cube scene | `src/ui/cube/CubeScene.ts` + `cube.css` | faces → 6 positioned boards | preserve-3d cube renders | UI Builder |
@@ -102,12 +102,11 @@ mode select / cooldown HUD / save-load → Capacitor/Tauri hardening.
 | # | Commit message | Verified by | Status |
 |---|---|---|---|
 | 1 | `chore: scaffold strict TS + Vite + Vitest workspace` | tsc + vitest | [x] |
-| 2 | `docs: add workflow, plan, topology/rules/architecture docs and agent skills` | files present | [ ] |
+| 2 | `docs: add workflow, plan, topology/rules/architecture docs and agent skills` | files present | [x] |
 | 3 | `feat(engine): cube face orientations + edge transitions` | tsc + vitest | [x] |
 | 4 | `test(engine): edge-wrap + rotation round-trip tests` | vitest | [x] |
-| 5 | `feat(ui): render rotatable CSS 3D cube with 6 empty 8x8 boards` | visual + tsc | [ ] |
-| 6 | `feat(ui): drag-to-rotate + face snap/focus controls` | visual + tsc | [ ] |
-| 7 | `chore(qa): USER QA GATE — visible rotatable cube sign-off` | User sign-off | [ ] |
+| 5 | `feat(ui): rotatable CSS 3D cube with 6 boards + drag/snap controls` | tsc + CDP drag test + screenshots | [x] |
+| 6 | `chore(qa): USER QA GATE — visible rotatable cube sign-off` | User sign-off | [ ] |
 
 Post-gate gameplay commits are appended here once Phase 5 begins.
 
@@ -119,9 +118,9 @@ Post-gate gameplay commits are appended here once Phase 5 begins.
 |---|---|---|
 | v0.1 | Scaffold: strict TS + Vite + Vitest, npm (no pnpm available in env) | reproducible, testable base |
 | v0.2 | Docs + 5 agent skills | context-light handoff for DeepSeek batches |
-| v0.3 | Pure cube engine + topology tests (planned) | test the geometry before any UI |
-| v0.4 | CSS 3D cube + controls (planned) | the hard-gate deliverable |
-| v0.5 | User QA sign-off (planned) | unlocks gameplay |
+| v0.3 | Pure cube engine (6 faces, 24 edge transitions, snap rotation) + 32 tests | test the geometry before any UI |
+| v0.4 | CSS 3D cube: 6× 8×8 boards, drag-rotate, snap/focus, zoom, keyboard, auto-rotate | the hard-gate deliverable |
+| v0.5 | User QA sign-off (PENDING) | unlocks gameplay |
 
 **Design decisions (changelog):**
 - **2D boards on a CSS 3D cube, not WebGL/Three.js** — portability (Capacitor/
@@ -139,3 +138,8 @@ Post-gate gameplay commits are appended here once Phase 5 begins.
 - **Diagonal edge transitions + corner blocking deferred to Phase 5** — they are
   piece-movement rules, not cube structure; the current milestone only needs the
   24 cardinal edges + snap rotation for the rotatable cube.
+- **Engine math convention (+y up) vs CSS (+y down)** — the engine stays in a
+  right-handed math space for clean, tested geometry; the UI converts with a
+  single y-flip (`rx_css = -rx_engine`) in `engineRotationToCss`, so the rendered
+  cube's adjacency matches the topology (top visually on top). Verified by
+  screenshot before/after.

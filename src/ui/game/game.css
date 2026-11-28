@@ -228,3 +228,23 @@
   pointer-events: none;
   box-shadow: inset 0 0 10px rgba(255, 80, 80, 0.18);
 }
+
+/* Whose turn it is (and whether the bot is thinking) */
+.turn-badge {
+  display: inline-block;
+  margin-top: 6px;
+  font-size: 11.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #cfe0ff;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(40, 70, 120, 0.35);
+  border: 1px solid rgba(140, 190, 255, 0.3);
+}
+
+.turn-badge.is-bot {
+  color: #ffe6a8;
+  border-color: rgba(255, 200, 120, 0.5);
+  background: rgba(90, 60, 10, 0.4);
+}

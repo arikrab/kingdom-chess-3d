@@ -35,3 +35,4 @@ export { SNAP_ROTATIONS, facePlacement } from './cube/rotation';
 
 // Gameplay foundation (rules still being adjusted — see docs/rules.md).
 export * from './game';
+export * from './ai/bot';

@@ -1,5 +1,5 @@
 import { generateMoves } from '../engine';
-import type { FaceId, GameConfig } from '../engine';
+import type { BotDifficulty, FaceId, GameConfig } from '../engine';
 import type { GameController } from './game/GameController';
 import { TEST_SCENARIOS } from './game/testScenarios';
 import type { TestScenario } from './game/testScenarios';
@@ -49,10 +49,16 @@ export function createMenu(options: {
     el('div', 'menu-sub', 'Cube Chess · 6 kingdoms · 2 players'),
   );
   const actions = el('div', 'menu-actions');
-  const playBtn = el('button', 'menu-btn menu-btn-primary', '▶  Play the game');
+  const twoPlayerBtn = el('button', 'menu-btn menu-btn-primary', '👥  2 Players (local)');
+  const botBtn = el('button', 'menu-btn', '🤖  Play vs Bot');
   const testBtn = el('button', 'menu-btn', '🧪  Test the rules');
-  actions.append(playBtn, testBtn);
-  start.append(actions, el('div', 'menu-hint', 'Rule tests auto-play one move every 1.5 seconds — stop any time.'));
+  const multiBtn = el('button', 'menu-btn', '🌐  Multiplayer (soon)');
+  multiBtn.disabled = true;
+  actions.append(twoPlayerBtn, botBtn, testBtn, multiBtn);
+  start.append(
+    actions,
+    el('div', 'menu-hint', 'Hot-seat: both players share this computer. Rule tests auto-play one move every 1.5s — stop any time.'),
+  );
 
   // Rule tests screen
   const tests = el('div', 'menu-screen menu-tests');
@@ -71,7 +77,37 @@ export function createMenu(options: {
     list.append(card);
   }
   tests.append(head, list);
-  root.append(start, tests);
+
+  // Bot difficulty screen
+  const DIFFICULTIES: readonly { id: BotDifficulty; title: string; desc: string }[] = [
+    { id: 'easy', title: 'Easy', desc: 'Plays a random legal move.' },
+    { id: 'medium', title: 'Medium', desc: 'Takes the best immediate capture.' },
+    { id: 'hard', title: 'Hard', desc: 'Material-aware and avoids hanging pieces.' },
+    {
+      id: 'extreme',
+      title: 'Extremely Hard',
+      desc: '2-ply search: material plus the opponent’s best reply.',
+    },
+  ];
+  const bots = el('div', 'menu-screen menu-tests');
+  const botsHead = el('div', 'menu-tests-head');
+  const botsBack = el('button', 'menu-back', '← Back');
+  const botsTitle = el('div', 'menu-tests-title', 'Bot difficulty');
+  botsHead.append(botsBack, botsTitle);
+  const botsList = el('div', 'menu-tests-list');
+  for (const difficulty of DIFFICULTIES) {
+    const card = el('div', 'menu-card');
+    card.append(
+      el('div', 'menu-card-title', difficulty.title),
+      el('div', 'menu-card-desc', difficulty.desc),
+    );
+    const startBtn = el('button', 'menu-btn menu-btn-small', `Play vs ${difficulty.title}`);
+    startBtn.addEventListener('click', () => startBot(difficulty.id));
+    card.append(startBtn);
+    botsList.append(card);
+  }
+  bots.append(botsHead, botsList);
+  root.append(start, tests, bots);
 
   // Running-a-test panel (fixed at the bottom so the board stays visible)
   const panel = el('div', 'test-panel');
@@ -100,6 +136,7 @@ export function createMenu(options: {
     panel.hidden = true;
     start.hidden = false;
     tests.hidden = true;
+    bots.hidden = true;
     root.hidden = false;
   }
 
@@ -108,7 +145,36 @@ export function createMenu(options: {
     panel.hidden = true;
     start.hidden = true;
     tests.hidden = false;
+    bots.hidden = true;
     root.hidden = false;
+  }
+
+  function showBots(): void {
+    stopTimer();
+    panel.hidden = true;
+    start.hidden = true;
+    tests.hidden = true;
+    bots.hidden = false;
+    root.hidden = false;
+  }
+
+  function startHotSeat(): void {
+    stopTimer();
+    running = null;
+    panel.hidden = true;
+    root.hidden = true;
+    game.setMode({ bot: null });
+    newGame();
+  }
+
+  function startBot(difficulty: BotDifficulty): void {
+    stopTimer();
+    running = null;
+    panel.hidden = true;
+    root.hidden = true;
+    game.setMode({ bot: null });
+    newGame();
+    game.setMode({ bot: { color: 'black', difficulty } });
   }
 
   function hide(): void {
@@ -155,6 +221,7 @@ export function createMenu(options: {
 
   function runScenario(scenario: TestScenario): void {
     stopTimer();
+    game.setMode({ bot: null });
     root.hidden = true;
     panel.hidden = false;
     panel.classList.remove('is-done');
@@ -168,13 +235,9 @@ export function createMenu(options: {
     timer = window.setInterval(step, STEP_MS);
   }
 
-  playBtn.addEventListener('click', () => {
-    hide();
-    stopTimer();
-    running = null;
-    panel.hidden = true;
-    newGame();
-  });
+  twoPlayerBtn.addEventListener('click', startHotSeat);
+  botBtn.addEventListener('click', showBots);
+  botsBack.addEventListener('click', showStart);
   testBtn.addEventListener('click', showTests);
   back.addEventListener('click', showStart);
   stopBtn.addEventListener('click', () => {

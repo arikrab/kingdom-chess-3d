@@ -216,3 +216,9 @@
 .test-panel.is-done .test-panel-progress {
   color: #9dffc4;
 }
+
+.menu-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  transform: none;
+}

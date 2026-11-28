@@ -1,6 +1,7 @@
 import {
   applyMove,
   canEnterTopBottom,
+  chooseBotMove,
   generateMoves,
   isFaceId,
   knightCubeJumps,
@@ -9,7 +10,7 @@ import {
   pliesPlayed,
   squareKey,
 } from '../../engine';
-import type { FaceId, GameConfig, GameState, Move, Piece, PieceType, Square } from '../../engine';
+import type { BotDifficulty, FaceId, GameConfig, GameState, Move, Piece, PieceType, PlayerColor, Square } from '../../engine';
 
 const FILLED: Record<PieceType, string> = {
   king: '♚',
@@ -67,6 +68,8 @@ export interface GameController {
   loadState(next: GameState): void;
   /** Apply an already-legal move and refresh the UI (used by the test runner). */
   playMove(move: Move): void;
+  /** Switch between hot-seat (bot null) and a bot opponent. */
+  setMode(mode: { bot: { color: PlayerColor; difficulty: BotDifficulty } | null }): void;
   dispose(): void;
 }
 
@@ -78,9 +81,13 @@ export function createGameController(options: {
   cube: HTMLElement;
   config: GameConfig;
   state: GameState;
+  bot?: { color: PlayerColor; difficulty: BotDifficulty } | null;
 }): GameController {
   const { cube, config } = options;
   let state = options.state;
+  let bot: { color: PlayerColor; difficulty: BotDifficulty } | null = options.bot ?? null;
+  let botThinking = false;
+  let botTimer: number | undefined;
   let selected: Square | null = null;
   let legalMoves: Move[] = [];
 
@@ -91,7 +98,9 @@ export function createGameController(options: {
   title.textContent = 'Move log';
   const list = document.createElement('ol');
   list.className = 'move-log-list';
-  element.append(title, list);
+  const turnBadge = document.createElement('div');
+  turnBadge.className = 'turn-badge';
+  element.append(title, turnBadge, list);
 
   const promotionBar = document.createElement('div');
   promotionBar.className = 'promotion-bar';
@@ -111,6 +120,45 @@ export function createGameController(options: {
     toastTimer = window.setTimeout(() => {
       winToast.hidden = true;
     }, 3200);
+  }
+
+  function renderTurn(): void {
+    if (bot && state.activePlayer === bot.color) {
+      turnBadge.textContent = botThinking ? 'Bot thinking…' : 'Bot to move';
+      turnBadge.classList.add('is-bot');
+    } else {
+      turnBadge.textContent = `${state.activePlayer === 'white' ? 'White' : 'Black'} to move`;
+      turnBadge.classList.remove('is-bot');
+    }
+  }
+
+  function cancelBot(): void {
+    if (botTimer !== undefined) {
+      window.clearTimeout(botTimer);
+      botTimer = undefined;
+    }
+    botThinking = false;
+  }
+
+  function scheduleBot(): void {
+    cancelBot();
+    if (!bot || state.activePlayer !== bot.color) {
+      renderTurn();
+      return;
+    }
+    botThinking = true;
+    renderTurn();
+    botTimer = window.setTimeout(() => {
+      botTimer = undefined;
+      if (!bot) return;
+      const move = chooseBotMove(state, config, bot.difficulty);
+      botThinking = false;
+      if (move) {
+        applyAndRender(move);
+      } else {
+        renderTurn();
+      }
+    }, 650);
   }
 
   function showPromotionBar(move: Move): void {
@@ -267,9 +315,11 @@ export function createGameController(options: {
     if (capturedPiece?.type === 'king') {
       showWinToast('♚ King captured — that kingdom is won!');
     }
+    scheduleBot();
   }
 
   function onTap(square: Square): void {
+    if (bot && state.activePlayer === bot.color) return;
     const move = legalMoves.find((m) => sameSquare(m.to, square));
     if (move) {
       if (move.promotion !== undefined) {
@@ -296,12 +346,15 @@ export function createGameController(options: {
   renderPieces();
   renderUnlockCounters();
   highlight();
+  renderTurn();
+  scheduleBot();
 
   return {
     element,
     onTap,
     getState: () => state,
     loadState: (next: GameState) => {
+      cancelBot();
       state = next;
       selected = null;
       legalMoves = [];
@@ -309,9 +362,17 @@ export function createGameController(options: {
       renderPieces();
       renderUnlockCounters();
       highlight();
+      scheduleBot();
     },
     playMove: (move: Move) => applyAndRender(move),
+    setMode: (mode: { bot: { color: PlayerColor; difficulty: BotDifficulty } | null }) => {
+      cancelBot();
+      bot = mode.bot;
+      renderTurn();
+      scheduleBot();
+    },
     dispose: () => {
+      cancelBot();
       /* no listeners outside this module */
     },
   };

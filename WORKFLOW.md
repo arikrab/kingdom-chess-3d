@@ -67,12 +67,14 @@ Each batch follows the **verify loop** (§4). Status: `[ ]` pending, `[x]` done,
 |---|---|---|---|---|
 | cube scene | `src/ui/cube/CubeScene.ts` + `cube.css` | faces → 6 positioned boards | preserve-3d cube renders | UI Builder |
 | face board | `src/ui/cube/FaceBoard.ts` + `board/BoardGrid.ts` | — → 8×8 grid + label | crisp 8×8 per face | UI Builder |
-| controls | `src/ui/cube/CubeControls.ts` | snap table → drag/snap/focus | rotate + snap works (desktop+touch) | UI Builder |
+| controls | `src/ui/cube/CubeControls.ts` | snap table → drag/snap/focus + Z-roll + nudge/turn pads, unclamped pitch | rotate + snap + pad moves work (desktop+touch) | UI Builder |
 | boot | `src/ui/main.ts` | scene+controls → app | cube shows in browser | UI Builder |
 
-### Phase 4 — USER QA  `[GATE]`
-User verifies: cube is **visible**, **rotatable** (drag), and faces **snap/focus**
-cleanly. Record sign-off, then (and only then) open gameplay phases.
+### Phase 4 — USER QA  `[x]` — signed off by user
+User verified the cube is **visible**, **rotatable** (drag), and faces **snap/focus**
+cleanly. Sign-off received; gameplay phases are unlocked but remain deferred by
+request. Follow-up UI request implemented: Z-axis roll, nudge/turn control pads,
+and removal of the ±90° pitch limit.
 
 ### Phase 5+ — Gameplay (DEFERRED — guidelines only)
 Pure engine gameplay (`game/types.ts`, board, movegen, capture/win, cooldown,
@@ -106,7 +108,8 @@ mode select / cooldown HUD / save-load → Capacitor/Tauri hardening.
 | 3 | `feat(engine): cube face orientations + edge transitions` | tsc + vitest | [x] |
 | 4 | `test(engine): edge-wrap + rotation round-trip tests` | vitest | [x] |
 | 5 | `feat(ui): rotatable CSS 3D cube with 6 boards + drag/snap controls` | tsc + CDP drag test + screenshots | [x] |
-| 6 | `chore(qa): USER QA GATE — visible rotatable cube sign-off` | User sign-off | [ ] |
+| 6 | `chore(qa): USER QA GATE — visible rotatable cube sign-off` | User sign-off | [x] |
+| 7 | `feat(ui): z-axis roll + nudge/turn pads; unclamp pitch` | tsc + vitest + CDP | [x] |
 
 Post-gate gameplay commits are appended here once Phase 5 begins.
 
@@ -120,7 +123,8 @@ Post-gate gameplay commits are appended here once Phase 5 begins.
 | v0.2 | Docs + 5 agent skills | context-light handoff for DeepSeek batches |
 | v0.3 | Pure cube engine (6 faces, 24 edge transitions, snap rotation) + 32 tests | test the geometry before any UI |
 | v0.4 | CSS 3D cube: 6× 8×8 boards, drag-rotate, snap/focus, zoom, keyboard, auto-rotate | the hard-gate deliverable |
-| v0.5 | User QA sign-off (PENDING) | unlocks gameplay |
+| v0.5 | User QA sign-off on visible rotatable cube | unlocks gameplay |
+| v0.6 | Z-axis roll, nudge/turn control pads (↑↓←→ + Z), unclamped pitch | finer cube control per user QA feedback |
 
 **Design decisions (changelog):**
 - **2D boards on a CSS 3D cube, not WebGL/Three.js** — portability (Capacitor/
@@ -140,6 +144,10 @@ Post-gate gameplay commits are appended here once Phase 5 begins.
   24 cardinal edges + snap rotation for the rotatable cube.
 - **Engine math convention (+y up) vs CSS (+y down)** — the engine stays in a
   right-handed math space for clean, tested geometry; the UI converts with a
-  single y-flip (`rx_css = -rx_engine`) in `engineRotationToCss`, so the rendered
-  cube's adjacency matches the topology (top visually on top). Verified by
-  screenshot before/after.
+  single y-flip (`rx_css = -rx_engine`, `rz_css = -rz_engine`) in
+  `viewRotationToCss`, so the rendered cube's adjacency matches the topology
+  (top visually on top). Verified by screenshot before/after.
+- **Z roll is a UI-only view rotation** — the engine topology is unchanged; the
+  Z roll is applied as the outermost CSS transform so a focused board spins in
+  its own plane, and pitch is intentionally unclamped so vertical rotation can
+  continue past ±90° (per user QA feedback).

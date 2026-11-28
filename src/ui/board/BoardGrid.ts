@@ -1,3 +1,10 @@
+function makeLabel(className: string, text: string): HTMLSpanElement {
+  const span = document.createElement('span');
+  span.className = className;
+  span.textContent = text;
+  return span;
+}
+
 /** One 2D 8×8 board grid for a single cube face. */
 export function createBoardGrid(): HTMLElement {
   const grid = document.createElement('div');
@@ -10,12 +17,21 @@ export function createBoardGrid(): HTMLElement {
       square.dataset.row = String(row);
       square.dataset.col = String(col);
 
-      // Rank numbers only on the outer columns (left = col 0, right = col 7).
-      if (col === 0 || col === 7) {
-        const rank = document.createElement('span');
-        rank.className = col === 0 ? 'coord coord-left' : 'coord coord-right';
-        rank.textContent = String(8 - row);
-        square.appendChild(rank);
+      const file = String.fromCharCode(97 + col); // a..h
+      const rank = 8 - row;
+
+      // File letters along the TOP and BOTTOM edges.
+      if (row === 0) {
+        square.appendChild(makeLabel('coord coord-top', file));
+      } else if (row === 7) {
+        square.appendChild(makeLabel('coord coord-bottom', file));
+      }
+
+      // Rank numbers on the LEFT and RIGHT edges, centred vertically.
+      if (col === 0) {
+        square.appendChild(makeLabel('coord coord-left', String(rank)));
+      } else if (col === 7) {
+        square.appendChild(makeLabel('coord coord-right', String(rank)));
       }
 
       grid.appendChild(square);

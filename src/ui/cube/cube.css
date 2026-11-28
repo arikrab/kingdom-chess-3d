@@ -136,10 +136,9 @@ body {
   background: var(--square-dark);
 }
 
-/* Rank numbers on the outer left/right columns only. */
+/* Board border notation: file letters top/bottom, rank numbers left/right. */
 .coord {
   position: absolute;
-  top: 2px;
   font-size: clamp(6px, 1.1vmin, 10px);
   font-weight: 700;
   line-height: 1;
@@ -147,11 +146,25 @@ body {
   pointer-events: none;
   user-select: none;
 }
+.coord-top {
+  top: 2px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.coord-bottom {
+  bottom: 2px;
+  left: 50%;
+  transform: translateX(-50%);
+}
 .coord-left {
   left: 3px;
+  top: 50%;
+  transform: translateY(-50%);
 }
 .coord-right {
   right: 3px;
+  top: 50%;
+  transform: translateY(-50%);
 }
 .board-square.light .coord {
   color: rgba(30, 42, 66, 0.5);

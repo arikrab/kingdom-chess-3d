@@ -1,5 +1,5 @@
-/** One 2D 8×8 board grid for a single cube face. `prefix` labels each tile. */
-export function createBoardGrid(prefix: string): HTMLElement {
+/** One 2D 8×8 board grid for a single cube face. */
+export function createBoardGrid(): HTMLElement {
   const grid = document.createElement('div');
   grid.className = 'board-grid';
   for (let row = 0; row < 8; row += 1) {
@@ -10,13 +10,13 @@ export function createBoardGrid(prefix: string): HTMLElement {
       square.dataset.row = String(row);
       square.dataset.col = String(col);
 
-      // Chess coordinates: file a..h (col), rank 1..8 (row 7..0).
-      const file = String.fromCharCode(97 + col);
-      const rank = 8 - row;
-      const coord = document.createElement('span');
-      coord.className = 'coord';
-      coord.textContent = `${prefix}${file}${rank}`;
-      square.appendChild(coord);
+      // Rank numbers only on the outer columns (left = col 0, right = col 7).
+      if (col === 0 || col === 7) {
+        const rank = document.createElement('span');
+        rank.className = col === 0 ? 'coord coord-left' : 'coord coord-right';
+        rank.textContent = String(8 - row);
+        square.appendChild(rank);
+      }
 
       grid.appendChild(square);
     }

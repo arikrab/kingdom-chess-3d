@@ -136,11 +136,10 @@ body {
   background: var(--square-dark);
 }
 
-/* Per-tile coordinate symbol (e.g. a1, ea1, wa1, ba1). */
+/* Rank numbers on the outer left/right columns only. */
 .coord {
   position: absolute;
   top: 2px;
-  left: 3px;
   font-size: clamp(6px, 1.1vmin, 10px);
   font-weight: 700;
   line-height: 1;
@@ -148,11 +147,17 @@ body {
   pointer-events: none;
   user-select: none;
 }
+.coord-left {
+  left: 3px;
+}
+.coord-right {
+  right: 3px;
+}
 .board-square.light .coord {
-  color: rgba(30, 42, 66, 0.45);
+  color: rgba(30, 42, 66, 0.5);
 }
 .board-square.dark .coord {
-  color: rgba(220, 230, 248, 0.42);
+  color: rgba(220, 230, 248, 0.45);
 }
 
 /* Tappable green edge indicators — OUTSIDE the board, on the dominant face. */

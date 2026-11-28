@@ -19,6 +19,8 @@ const DRAG_SENSITIVITY = 0.35; // degrees per pixel for board drag
 const SHIFT_SENSITIVITY = 0.35; // degrees per pixel for Shift + mouse
 const SLIDER_SENSITIVITY = 0.6; // degrees per pixel for the arrow sliders
 const NUDGE = 15; // tap step on a rotation button
+const TURN = 90; // double-tap step on a rotation button
+const DOUBLE_TAP_MS = 240; // window to detect a double-click
 const TAP_THRESHOLD = 3; // px of movement below which a press is a tap
 
 const FACE_LABELS = {
@@ -266,7 +268,7 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
   const hint = document.createElement('div');
   hint.className = 'hint';
   hint.textContent =
-    'Drag board to rotate · Shift+drag / Shift+mouse = Z roll · arrow buttons are sliders (tap = 15°) · keys 1–6 snap';
+    'Drag board to rotate · Shift+drag/mouse = Z roll · arrows: drag = slider, tap = 15°, double-click = 90° · keys 1–6 snap';
 
   controls.append(faceRow, toggleRow, hint);
   hud.append(brand, status, dpad, controls);
@@ -334,6 +336,14 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
     let moved = 0;
     let lastPointerX = 0;
     let lastPointerY = 0;
+    let pendingNudge: ReturnType<typeof setTimeout> | null = null;
+
+    const clearPending = (): void => {
+      if (pendingNudge !== null) {
+        clearTimeout(pendingNudge);
+        pendingNudge = null;
+      }
+    };
 
     btn.addEventListener('pointerdown', (event) => {
       if (event.pointerType === 'mouse' && event.button !== 0) return;
@@ -355,6 +365,7 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
       lastPointerY = event.clientY;
       const delta = spec.dragAxis === 'dx' ? dx : dy;
       if (delta !== 0) {
+        clearPending();
         moved += Math.abs(delta);
         activeFace = null;
         screenRotate(spec.axis, spec.dragSign * delta * SLIDER_SENSITIVITY);
@@ -368,8 +379,19 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
       sliderActive = false;
       btn.classList.remove('is-pressed');
       if (moved < TAP_THRESHOLD) {
-        screenRotate(spec.axis, spec.tapSign * NUDGE);
-        applyOrientation(true);
+        if (pendingNudge !== null) {
+          // Second tap within the window -> whole-face 90° turn.
+          clearPending();
+          screenRotate(spec.axis, spec.tapSign * TURN);
+          applyOrientation(true);
+        } else {
+          // Defer the small nudge so a second tap can promote it to 90°.
+          pendingNudge = setTimeout(() => {
+            pendingNudge = null;
+            screenRotate(spec.axis, spec.tapSign * NUDGE);
+            applyOrientation(true);
+          }, DOUBLE_TAP_MS);
+        }
       }
       if (btn.hasPointerCapture(event.pointerId)) {
         btn.releasePointerCapture(event.pointerId);
@@ -379,6 +401,7 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
     btn.addEventListener('pointercancel', () => {
       active = false;
       sliderActive = false;
+      clearPending();
       btn.classList.remove('is-pressed');
     });
   }
@@ -464,7 +487,7 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
       event.preventDefault();
       return;
     }
-    const amount = event.shiftKey ? 90 : NUDGE;
+    const amount = event.shiftKey ? TURN : NUDGE;
     switch (event.key) {
       case 'ArrowUp':
         screenRotate('X', -amount);

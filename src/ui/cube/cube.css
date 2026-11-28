@@ -125,6 +125,7 @@ body {
 }
 
 .board-square {
+  position: relative;
   width: 100%;
   height: 100%;
 }
@@ -133,6 +134,25 @@ body {
 }
 .board-square.dark {
   background: var(--square-dark);
+}
+
+/* Per-tile coordinate symbol (e.g. a1, ea1, wa1, ba1). */
+.coord {
+  position: absolute;
+  top: 2px;
+  left: 3px;
+  font-size: clamp(6px, 1.1vmin, 10px);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  pointer-events: none;
+  user-select: none;
+}
+.board-square.light .coord {
+  color: rgba(30, 42, 66, 0.45);
+}
+.board-square.dark .coord {
+  color: rgba(220, 230, 248, 0.42);
 }
 
 /* Tappable green edge indicators — OUTSIDE the board, on the dominant face. */

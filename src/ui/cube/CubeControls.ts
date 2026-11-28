@@ -110,9 +110,9 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
   const downButton = makeDpadButton('down', '↓', 'Rotate down (tap = 15°, drag = 90°)');
   bindStepButton(downButton, (amount) => rotateBy(-amount, 0, 0));
   const leftButton = makeDpadButton('left', '←', 'Rotate left (tap = 15°, drag = 90°)');
-  bindStepButton(leftButton, (amount) => rotateBy(0, -amount, 0));
+  bindStepButton(leftButton, (amount) => rotateBy(0, amount, 0));
   const rightButton = makeDpadButton('right', '→', 'Rotate right (tap = 15°, drag = 90°)');
-  bindStepButton(rightButton, (amount) => rotateBy(0, amount, 0));
+  bindStepButton(rightButton, (amount) => rotateBy(0, -amount, 0));
 
   const zCcwButton = makeDpadButton('rotate-l', '⟲', 'Rotate board Z CCW (tap = 15°, drag = 90°)');
   bindStepButton(zCcwButton, (amount) => rotateBy(0, 0, amount));

@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { createBlankGameState } from './state';
-import { canCrossBoundary, canEnterTopBottom, kingdomUnlocked, stepSquare } from './movement';
+import {
+  canCrossBoundary,
+  canEnterTopBottom,
+  KNIGHT_EDGE_UNLOCK_BOARD_MOVES,
+  KNIGHT_EDGE_UNLOCK_TOTAL_PLIES,
+  kingdomUnlocked,
+  stepSquare,
+} from './movement';
 import type { GameState, Move, Piece } from './types';
 import { DEFAULT_CONFIG } from './config';
 
@@ -92,14 +99,19 @@ describe('Top/Bottom entry rule', () => {
     }
   });
 
-  it('keeps Knights off the outer rows until the 20-ply unlock', () => {
-    const early = stateWithPlies(19);
+  it('keeps Knights off the outer rows until 14 board moves or 80 total plies', () => {
+    const early = stateWithPlies(13);
     for (const row of [0, 1, 6, 7]) {
       expect(canEnterTopBottom(early, whiteKnight, { face: 'top', row, col: 0 })).toBe(false);
     }
-    const unlocked = stateWithPlies(20);
+    const boardUnlocked = createBlankGameState();
+    boardUnlocked.kingdoms.top.movesMade = KNIGHT_EDGE_UNLOCK_BOARD_MOVES;
     for (const row of [0, 1, 6, 7]) {
-      expect(canEnterTopBottom(unlocked, whiteKnight, { face: 'top', row, col: 0 })).toBe(true);
+      expect(canEnterTopBottom(boardUnlocked, whiteKnight, { face: 'top', row, col: 0 })).toBe(true);
+    }
+    const totalUnlocked = stateWithPlies(KNIGHT_EDGE_UNLOCK_TOTAL_PLIES);
+    for (const row of [0, 1, 6, 7]) {
+      expect(canEnterTopBottom(totalUnlocked, whiteKnight, { face: 'top', row, col: 0 })).toBe(true);
     }
   });
 });

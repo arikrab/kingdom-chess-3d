@@ -2,9 +2,10 @@ import {
   applyMove,
   generateMoves,
   isFaceId,
+  KNIGHT_EDGE_UNLOCK_BOARD_MOVES,
+  KNIGHT_EDGE_UNLOCK_TOTAL_PLIES,
   pliesPlayed,
   squareKey,
-  TOP_BOTTOM_KNIGHT_UNLOCK_PLIES,
 } from '../../engine';
 import type { FaceId, GameConfig, GameState, Move, Piece, PieceType, Square } from '../../engine';
 
@@ -106,19 +107,21 @@ export function createGameController(options: {
   }
 
   /**
-   * Knight edge-entry unlock counter on the Top and Bottom kingdoms: shows how
-   * many plies (White/Black turns) have elapsed against the 20-ply threshold,
-   * so it is clear when Knights may enter the edge ranks instead of only the
-   * middle ranks.
+   * Knight edge-entry unlock counter on the Top and Bottom kingdoms. The edge
+   * ranks open when either KNIGHT_EDGE_UNLOCK_BOARD_MOVES moves have been made
+   * in that kingdom, or KNIGHT_EDGE_UNLOCK_TOTAL_PLIES total plies have been
+   * played — whichever comes first.
    */
   function renderUnlockCounters(): void {
     for (const el of cube.querySelectorAll('.kingdom-unlock')) el.remove();
     const plies = pliesPlayed(state);
-    const clamped = Math.min(plies, TOP_BOTTOM_KNIGHT_UNLOCK_PLIES);
-    const unlocked = plies >= TOP_BOTTOM_KNIGHT_UNLOCK_PLIES;
     for (const face of ['top', 'bottom'] as const) {
       const host = cube.querySelector<HTMLElement>(`.face[data-face="${face}"]`);
       if (!host) continue;
+      const boardMoves = state.kingdoms[face]?.movesMade ?? 0;
+      const unlocked =
+        boardMoves >= KNIGHT_EDGE_UNLOCK_BOARD_MOVES ||
+        plies >= KNIGHT_EDGE_UNLOCK_TOTAL_PLIES;
       const badge = document.createElement('div');
       badge.className = `kingdom-unlock${unlocked ? ' is-unlocked' : ''}`;
       const icon = document.createElement('span');
@@ -126,11 +129,13 @@ export function createGameController(options: {
       icon.textContent = '♞';
       const count = document.createElement('span');
       count.className = 'kingdom-unlock-count';
-      count.textContent = unlocked ? 'edge open' : `${clamped}/${TOP_BOTTOM_KNIGHT_UNLOCK_PLIES}`;
+      count.textContent = unlocked
+        ? 'edge open'
+        : `${Math.min(boardMoves, KNIGHT_EDGE_UNLOCK_BOARD_MOVES)}/${KNIGHT_EDGE_UNLOCK_BOARD_MOVES} · ${Math.min(plies, KNIGHT_EDGE_UNLOCK_TOTAL_PLIES)}/${KNIGHT_EDGE_UNLOCK_TOTAL_PLIES}`;
       badge.append(icon, count);
       badge.title = unlocked
         ? 'Knights may enter the edge ranks (1–2 / 7–8)'
-        : `Knights may only enter the middle ranks (4–6) — ${TOP_BOTTOM_KNIGHT_UNLOCK_PLIES - plies} turns until edge entry`;
+        : `Knights may only enter the middle ranks (4–6) until ${KNIGHT_EDGE_UNLOCK_BOARD_MOVES} moves in this kingdom or ${KNIGHT_EDGE_UNLOCK_TOTAL_PLIES} total moves`;
       host.appendChild(badge);
     }
   }

@@ -21,10 +21,11 @@ export { createBlankGameState, createBlankKingdoms } from './state';
 export {
   canCrossBoundary,
   canEnterTopBottom,
+  KNIGHT_EDGE_UNLOCK_BOARD_MOVES,
+  KNIGHT_EDGE_UNLOCK_TOTAL_PLIES,
   kingdomUnlocked,
   pliesPlayed,
   stepSquare,
-  TOP_BOTTOM_KNIGHT_UNLOCK_PLIES,
 } from './movement';
 export { applyMove } from './apply-move';
 export type { MoveOutcome } from './apply-move';

@@ -1,6 +1,10 @@
 node_modules/
 .npm-cache/
 dist/
+.chrome-profile/
+.chrome-qaqa/
+.shots/
+.tmp/
 .DS_Store
 *.local
 *.log

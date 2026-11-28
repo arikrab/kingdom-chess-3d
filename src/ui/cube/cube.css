@@ -1,0 +1,223 @@
+:root {
+  --face-size: min(70vmin, 500px);
+  --bg-0: #070b16;
+  --bg-1: #101830;
+  --accent: #6ea8fe;
+  --square-light: #e6edf9;
+  --square-dark: #2f3d5c;
+  --text: #e6edf9;
+  --muted: #93a3c0;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 28%, var(--bg-1) 0%, var(--bg-0) 68%);
+  color: var(--text);
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+#app {
+  position: fixed;
+  inset: 0;
+}
+
+/* ---------- 3D stage ---------- */
+
+.scene {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  perspective: 1600px;
+  perspective-origin: 50% 42%;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.scene:active {
+  cursor: grabbing;
+}
+
+.cube {
+  position: relative;
+  width: var(--face-size);
+  height: var(--face-size);
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+
+.face {
+  position: absolute;
+  inset: 0;
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--square-dark);
+  box-shadow: 0 0 0 2px rgba(10, 16, 30, 0.65);
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+}
+
+.face[data-face='north'] {
+  --face-accent: #4f8cff;
+}
+.face[data-face='south'] {
+  --face-accent: #ff6b6b;
+}
+.face[data-face='east'] {
+  --face-accent: #45d6a6;
+}
+.face[data-face='west'] {
+  --face-accent: #b07cff;
+}
+.face[data-face='top'] {
+  --face-accent: #ffc857;
+}
+.face[data-face='bottom'] {
+  --face-accent: #4fc3f7;
+}
+
+.face::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 8px;
+  box-shadow: inset 0 0 0 3px var(--face-accent, var(--accent));
+  opacity: 0.85;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.face-label {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 3;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: clamp(10px, 1.6vmin, 14px);
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: var(--face-accent, #fff);
+  background: rgba(6, 10, 20, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  pointer-events: none;
+}
+
+.board-grid {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  grid-template-rows: repeat(8, 1fr);
+}
+
+.board-square {
+  width: 100%;
+  height: 100%;
+}
+.board-square.light {
+  background: var(--square-light);
+}
+.board-square.dark {
+  background: var(--square-dark);
+}
+
+/* ---------- HUD ---------- */
+
+.hud {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  pointer-events: none;
+  font-size: 13px;
+}
+
+.brand {
+  position: absolute;
+  top: 16px;
+  left: 18px;
+  font-weight: 800;
+  letter-spacing: 0.28em;
+  color: #cfdbf2;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.6);
+}
+
+.status {
+  position: absolute;
+  top: 16px;
+  right: 18px;
+  color: var(--muted);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+}
+
+.controls {
+  position: absolute;
+  left: 50%;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  width: min(94vw, 680px);
+}
+
+.btn-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.btn {
+  pointer-events: auto;
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(18, 26, 46, 0.78);
+  color: var(--text);
+  border-radius: 10px;
+  padding: 9px 13px;
+  font: inherit;
+  font-weight: 700;
+  font-size: 13px;
+  letter-spacing: 0.05em;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.06s ease;
+}
+
+.btn:hover {
+  background: rgba(34, 48, 78, 0.9);
+  border-color: rgba(110, 168, 254, 0.55);
+}
+
+.btn:active {
+  transform: translateY(1px);
+}
+
+.btn.is-active {
+  border-color: var(--accent);
+  color: #fff;
+  box-shadow: 0 0 0 2px rgba(110, 168, 254, 0.28), 0 0 18px rgba(110, 168, 254, 0.35);
+}
+
+.hint {
+  color: var(--muted);
+  font-size: 12px;
+  letter-spacing: 0.02em;
+  text-align: center;
+}

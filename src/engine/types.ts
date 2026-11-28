@@ -5,6 +5,11 @@
 export const FACE_IDS = ['north', 'south', 'east', 'west', 'top', 'bottom'] as const;
 export type FaceId = (typeof FACE_IDS)[number];
 
+/** Type guard for a face id string. */
+export function isFaceId(value: string | undefined): value is FaceId {
+  return value !== undefined && (FACE_IDS as readonly string[]).includes(value);
+}
+
 /** Cardinal (face-local) movement directions. */
 export type Direction = 'UP' | 'DOWN' | 'LEFT' | 'RIGHT';
 

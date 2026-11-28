@@ -20,6 +20,7 @@ export type {
   Vec3,
 } from './types';
 export { FACE_IDS } from './types';
+export { isFaceId } from './types';
 export { FACE_ORIENTATIONS } from './cube/faces';
 export {
   CARDINAL_TRANSITIONS,
@@ -31,3 +32,6 @@ export {
 } from './cube/transitions';
 export type { CubeRotation } from './cube/rotation';
 export { SNAP_ROTATIONS, facePlacement } from './cube/rotation';
+
+// Gameplay foundation (rules still being adjusted — see docs/rules.md).
+export * from './game';

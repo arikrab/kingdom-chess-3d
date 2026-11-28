@@ -287,15 +287,15 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
   const hint = document.createElement('div');
   hint.className = 'hint';
   hint.textContent =
-    'Drag board to rotate · Shift+drag/mouse = Z roll · arrows: drag = slider, tap = 15°, double-click = 90° · triple-tap a green edge = view from that side';
+    'Drag board to rotate · Shift+drag/mouse = Z roll · arrows: drag = slider, tap = 15°, double-click = 90° · double-tap a green edge = view from that side';
 
   controls.append(faceRow, toggleRow, hint);
   hud.append(brand, status, dpad, controls);
 
   // ---- transform ----
-  function applyOrientation(animate: boolean): void {
+  function applyOrientation(animate: boolean, durationMs = 300): void {
     cube.style.transition = animate
-      ? 'transform 0.3s cubic-bezier(0.22, 0.85, 0.2, 1)'
+      ? `transform ${durationMs}ms cubic-bezier(0.22, 0.85, 0.2, 1)`
       : 'none';
     cube.style.transform = mat3ToCss(orientation, zoom);
     updateStatus();
@@ -327,7 +327,7 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
     // In-plane roll so the tapped local edge points down on screen.
     const roll = edge === 'bottom' ? 0 : edge === 'top' ? 180 : edge === 'left' ? -90 : 90;
     orientation = mat3Mul(rotZ(roll), snapOrientation(face));
-    applyOrientation(true);
+    applyOrientation(true, 150); // fast snap
   }
 
   /** Triple-tap detection on a green edge indicator. */
@@ -363,7 +363,7 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
       if (moved > 10 || performance.now() - downAt > 450) return;
       taps += 1;
       reset();
-      if (taps >= 3) {
+      if (taps >= 2) {
         taps = 0;
         snapFlatFromEdge(face, edge);
         return;

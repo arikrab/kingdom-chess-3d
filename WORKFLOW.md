@@ -126,6 +126,8 @@ mode select / cooldown HUD / save-load → Capacitor/Tauri hardening.
 | 21 | `feat(engine): movement core (belt cross-face, applyMove, Lock Rule) + cooldown + tie-breaker + tests` | tsc + vitest | [x] |
 | 22 | `feat(engine): belt move generation (N/S/E/W ring) for all pieces + 13 movement tests` | tsc + vitest | [x] |
 | 23 | `feat(ui): interactive gameplay (select, move highlights, move log, demo position)` | tsc + vitest + CDP | [x] |
+| 24 | `feat(engine): castling (unmoved king/rook, clear path, check-safe) + tests` | tsc + vitest | [x] |
+| 25 | `feat(engine): en passant (double-step target, capture) + tests` | tsc + vitest | [x] |
 
 Post-gate gameplay commits are appended here once Phase 5 begins.
 
@@ -158,6 +160,8 @@ Post-gate gameplay commits are appended here once Phase 5 begins.
 | v0.21 | Gameplay core: belt-restricted cross-face stepping (N/S/E/W only, Top/Bottom blocked), Lock Rule, applyMove state transition, cooldown manager, 3-3 tie-breaker resolver + 18 new tests (62 total) | continue the plan |
 | v0.22 | Belt move generation: the four side kingdoms model a cylinder (north→east→south→west); rook/queen slide across, bishop keeps colour, knight L wraps, king steps wrap, pawns advance + wrap captures; promotion to queen; Top/Bottom ignored. 13 movement tests (75 total) | user: pieces move between N/S/E/W only |
 | v0.23 | Interactive layer: pieces rendered on the cube, select a piece to highlight legal moves, click to move, move log panel, demo position (White on North, Black on East), board lifted above the HUD | user: show next moves + move log |
+| v0.24 | Castling: King/Rook `hasMoved` tracking, empty-path + not-in-check/pass-through-attack checks, Rook moves with King. Applied on the belt per board. 7 tests | user: castling does not work |
+| v0.25 | En passant: `enPassantTarget` state, generation + capture, cleared after one reply. 3 tests (85 total) | keep en passant as standard |
 
 **Design decisions (changelog):**
 - **2D boards on a CSS 3D cube, not WebGL/Three.js** — portability (Capacitor/

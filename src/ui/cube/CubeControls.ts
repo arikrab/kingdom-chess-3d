@@ -99,33 +99,30 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
   const status = document.createElement('div');
   status.className = 'status';
 
-  // Rotation buttons on the four diagonals around the board.
-  // Layout (clockwise): top-left = up, top-right = right, bottom-right = down,
-  // bottom-left = left. Tap = NUDGE; drag = TURN.
+  // Directional arrows sit at the four sides of the board (up top, down bottom,
+  // left/right on the sides). Board-Z "rotate" buttons sit on the top diagonals.
+  // Tap = NUDGE (15°); drag = TURN (90°).
   const dpad = document.createElement('div');
   dpad.className = 'dpad';
 
-  const upButton = makeDpadButton('ul', '↑', 'Rotate up (tap = 15°, drag = 90°)');
+  const upButton = makeDpadButton('up', '↑', 'Rotate up (tap = 15°, drag = 90°)');
   bindStepButton(upButton, (amount) => rotateBy(amount, 0, 0));
-  const rightButton = makeDpadButton('ur', '→', 'Rotate right (tap = 15°, drag = 90°)');
-  bindStepButton(rightButton, (amount) => rotateBy(0, amount, 0));
-  const downButton = makeDpadButton('dr', '↓', 'Rotate down (tap = 15°, drag = 90°)');
+  const downButton = makeDpadButton('down', '↓', 'Rotate down (tap = 15°, drag = 90°)');
   bindStepButton(downButton, (amount) => rotateBy(-amount, 0, 0));
-  const leftButton = makeDpadButton('dl', '←', 'Rotate left (tap = 15°, drag = 90°)');
+  const leftButton = makeDpadButton('left', '←', 'Rotate left (tap = 15°, drag = 90°)');
   bindStepButton(leftButton, (amount) => rotateBy(0, -amount, 0));
-  dpad.append(upButton, rightButton, downButton, leftButton);
+  const rightButton = makeDpadButton('right', '→', 'Rotate right (tap = 15°, drag = 90°)');
+  bindStepButton(rightButton, (amount) => rotateBy(0, amount, 0));
+
+  const zCcwButton = makeDpadButton('rotate-l', '⟲', 'Rotate board Z CCW (tap = 15°, drag = 90°)');
+  bindStepButton(zCcwButton, (amount) => rotateBy(0, 0, amount));
+  const zCwButton = makeDpadButton('rotate-r', '⟳', 'Rotate board Z CW (tap = 15°, drag = 90°)');
+  bindStepButton(zCwButton, (amount) => rotateBy(0, 0, -amount));
+
+  dpad.append(zCcwButton, upButton, zCwButton, downButton, leftButton, rightButton);
 
   const controls = document.createElement('div');
   controls.className = 'controls';
-
-  // Z roll (rotate the board in its own plane). Tap = small, drag = 90°.
-  const zCcw = makeChip('⟲');
-  zCcw.title = 'Roll board Z counter-clockwise (tap = 15°, drag = 90°)';
-  bindStepButton(zCcw, (amount) => rotateBy(0, 0, amount));
-  const zCw = makeChip('⟳');
-  zCw.title = 'Roll board Z clockwise (tap = 15°, drag = 90°)';
-  bindStepButton(zCw, (amount) => rotateBy(0, 0, -amount));
-  const zPad = makePad('Board Z', [zCcw, zCw]);
 
   const faceRow = document.createElement('div');
   faceRow.className = 'btn-row';
@@ -149,9 +146,9 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
   const hint = document.createElement('div');
   hint.className = 'hint';
   hint.textContent =
-    'Drag to rotate · scroll to zoom · tap a corner arrow = 15°, drag it = 90° · keys 1–6 snap';
+    'Drag to rotate · scroll to zoom · tap an arrow = 15°, drag it = 90° · keys 1–6 snap';
 
-  controls.append(zPad, faceRow, toggleRow, hint);
+  controls.append(faceRow, toggleRow, hint);
   hud.append(brand, status, dpad, controls);
 
   // ---- transform ----
@@ -386,12 +383,6 @@ function makeButton(label: string): HTMLButtonElement {
   return btn;
 }
 
-function makeChip(label: string): HTMLButtonElement {
-  const btn = makeButton(label);
-  btn.classList.add('btn--chip');
-  return btn;
-}
-
 function makeDpadButton(corner: string, glyph: string, title: string): HTMLButtonElement {
   const btn = document.createElement('button');
   btn.type = 'button';
@@ -400,21 +391,4 @@ function makeDpadButton(corner: string, glyph: string, title: string): HTMLButto
   btn.title = title;
   btn.setAttribute('aria-label', title);
   return btn;
-}
-
-function makePad(labelText: string, buttons: readonly HTMLButtonElement[]): HTMLElement {
-  const pad = document.createElement('div');
-  pad.className = 'pad';
-
-  const label = document.createElement('span');
-  label.className = 'pad-label';
-  label.textContent = labelText;
-  pad.appendChild(label);
-
-  const row = document.createElement('div');
-  row.className = 'pad-buttons';
-  row.append(...buttons);
-  pad.appendChild(row);
-
-  return pad;
 }

@@ -261,21 +261,35 @@ body {
   transform: scale(0.94);
 }
 
-/* Rotation buttons on the four diagonals around the board. */
-.dpad-ul {
+/* Directional arrows at the four sides of the board. */
+.dpad-up {
+  top: 11%;
+  left: 50%;
+  margin-left: -31px;
+}
+.dpad-down {
+  bottom: 28%;
+  left: 50%;
+  margin-left: -31px;
+}
+.dpad-left {
+  left: max(16px, 5vw);
+  top: 50%;
+  margin-top: -31px;
+}
+.dpad-right {
+  right: max(16px, 5vw);
+  top: 50%;
+  margin-top: -31px;
+}
+
+/* Board-Z "rotate" buttons on the top diagonals. */
+.dpad-rotate-l {
   top: 11%;
   left: max(16px, 6vw);
 }
-.dpad-ur {
+.dpad-rotate-r {
   top: 11%;
-  right: max(16px, 6vw);
-}
-.dpad-dl {
-  bottom: 28%;
-  left: max(16px, 6vw);
-}
-.dpad-dr {
-  bottom: 28%;
   right: max(16px, 6vw);
 }
 
@@ -352,20 +366,28 @@ body {
     height: 52px;
     font-size: 22px;
   }
-  .dpad-ul {
+  .dpad-up {
     top: 10%;
-    left: 10px;
+    margin-left: -26px;
   }
-  .dpad-ur {
-    top: 10%;
+  .dpad-down {
+    bottom: 32%;
+    margin-left: -26px;
+  }
+  .dpad-left {
+    left: 10px;
+    margin-top: -26px;
+  }
+  .dpad-right {
     right: 10px;
+    margin-top: -26px;
   }
-  .dpad-dl {
-    bottom: 34%;
+  .dpad-rotate-l {
+    top: 10%;
     left: 10px;
   }
-  .dpad-dr {
-    bottom: 34%;
+  .dpad-rotate-r {
+    top: 10%;
     right: 10px;
   }
 

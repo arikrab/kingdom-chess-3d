@@ -137,6 +137,7 @@ mode select / cooldown HUD / save-load → Capacitor/Tauri hardening.
 | 32 | `feat(ui): populate Top and Bottom kingdoms too (all six faces with both colours)` | tsc + vitest + CDP | [x] |
 | 33 | `fix(ui): restore White-bottom/Black-top layout (swap had blocked each side's pawns behind its own back rank)` | tsc + vitest + CDP | [x] |
 | 34 | `feat(engine): make Top/Bottom kingdoms playable (within-face moves, cardinal exits to belt, pawn double-step) + tests` | tsc + vitest + CDP | [x] |
+| 35 | `feat(ui): knight edge-entry turn counter on Top/Bottom kingdoms (plies/20, turns green at unlock)` | tsc + vitest + CDP | [x] |
 
 Post-gate gameplay commits are appended here once Phase 5 begins.
 
@@ -180,6 +181,7 @@ Post-gate gameplay commits are appended here once Phase 5 begins.
 | v0.32 | All six kingdoms populated: every face (N/S/E/W/Top/Bottom) now holds a full standard chess set — 32 pieces per face, 192 total (96 White / 96 Black) | user: add the top pieces |
 | v0.33 | Reverted the rank swap: it put White's pawns (which advance up) behind White's own back rank, so all pawns were blocked. Standard layout restored (White ranks 1-2, Black ranks 7-8) on all 6 faces; entry mapping updated to White→Bottom, Black→Top. Verified pawns move again | user: pieces can't move, something broke |
 | v0.34 | Top/Bottom are now playable: `generateTopBottomMoves` gives pieces on Top/Bottom their normal 8x8 move sets (rook/bishop/queen/king slides, knight jumps, pawn advance/double-step/promotion), with cardinal moves stepping off an edge onto the adjacent belt face. 1 old test updated + 3 new movement tests (93 total). Belt→Top/Bottom entry is still pending | user: top and bottom cannot move |
+| v0.35 | Turn counter on the Top and Bottom kingdoms: a `♞ n/20` badge (centred, above pieces) tracks plies against the 20-ply knight edge-entry unlock; at 20 it turns green and reads `edge open`. Updates after every move | user: turn counter on top/bottom so it's clear when knights can enter the edges |
 
 **Design decisions (changelog):**
 - **2D boards on a CSS 3D cube, not WebGL/Three.js** — portability (Capacitor/

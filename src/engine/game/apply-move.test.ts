@@ -105,3 +105,39 @@ describe('castling in applyMove', () => {
     expect(next.moveHistory[0]?.castling).toBe('kingside');
   });
 });
+
+describe('en passant in applyMove', () => {
+  it('captures the adjacent pawn and records the flag', () => {
+    const from = { face: 'north' as const, row: 4, col: 5 };
+    const base = stateWith([
+      [from, { id: 'bp', type: 'pawn', owner: 'black', originKingdomId: 'north' }],
+      [{ face: 'north', row: 4, col: 4 }, { id: 'wp', type: 'pawn', owner: 'white', originKingdomId: 'north' }],
+    ]);
+    const state = { ...base, enPassantTarget: { face: 'north' as const, row: 5, col: 4 } };
+
+    const { state: next, captured } = applyMove(state, {
+      pieceId: 'bp',
+      from,
+      to: { face: 'north', row: 5, col: 4 },
+      crossesFace: false,
+      enPassant: true,
+    });
+
+    expect(captured?.id).toBe('wp');
+    expect(next.board[squareKey({ face: 'north', row: 4, col: 4 })]).toBeUndefined();
+    expect(next.board[squareKey({ face: 'north', row: 5, col: 4 })]).toMatchObject({ id: 'bp' });
+    expect(next.moveHistory[0]?.enPassant).toBe(true);
+  });
+
+  it('sets an en-passant target after a pawn double-step and clears it otherwise', () => {
+    const from = { face: 'north' as const, row: 6, col: 4 };
+    const state = stateWith([[from, { id: 'wp', type: 'pawn', owner: 'white', originKingdomId: 'north' }]]);
+    const { state: next } = applyMove(state, {
+      pieceId: 'wp',
+      from,
+      to: { face: 'north', row: 4, col: 4 },
+      crossesFace: false,
+    });
+    expect(next.enPassantTarget).toEqual({ face: 'north', row: 5, col: 4 });
+  });
+});

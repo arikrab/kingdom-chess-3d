@@ -204,3 +204,16 @@ describe('castling', () => {
     expect(generateMoves(state, king, OPEN).some((m) => m.castling !== undefined)).toBe(false);
   });
 });
+
+describe('en passant', () => {
+  it('offers an en-passant capture after an adjacent pawn double-step', () => {
+    const from: Square = { face: 'north', row: 4, col: 5 };
+    const base = stateWith([
+      [from, piece('bp', 'pawn', 'black', 'north')],
+      [{ face: 'north', row: 4, col: 4 }, piece('wp', 'pawn', 'white', 'north')],
+    ]);
+    const state: GameState = { ...base, enPassantTarget: { face: 'north', row: 5, col: 4 } };
+    const ep = generateMoves(state, from, OPEN).find((m) => m.enPassant === true);
+    expect(ep?.to).toEqual({ face: 'north', row: 5, col: 4 });
+  });
+});

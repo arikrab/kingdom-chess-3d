@@ -225,6 +225,29 @@ export function generateMoves(
         pushPawn(to);
       }
     }
+
+    // En passant: capture an adjacent pawn that just double-stepped.
+    const ep = state.enPassantTarget;
+    if (ep !== undefined) {
+      const epBelt = toBelt(ep);
+      if (epBelt !== null && epBelt.row === belt.row + dir) {
+        for (const dc of [-1, 1]) {
+          if (wrapCol(belt.col + dc) !== epBelt.col) continue;
+          const victimSquare: Square = { face: from.face, row: from.row, col: ep.col };
+          const victim = getPiece(state.board, victimSquare);
+          if (victim && victim.owner !== piece.owner && victim.type === 'pawn') {
+            const move: Move = {
+              pieceId: piece.id,
+              from,
+              to: ep,
+              crossesFace: from.face !== ep.face,
+            };
+            move.enPassant = true;
+            moves.push(move);
+          }
+        }
+      }
+    }
     return moves;
   }
 

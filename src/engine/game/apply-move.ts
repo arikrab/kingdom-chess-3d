@@ -11,27 +11,39 @@ export interface MoveOutcome {
 
 /**
  * Apply an already-validated move: relocate the piece, remove any captured
- * piece, mark the piece as moved (disabling castling), move the Rook for a
- * castling move, bump the destination kingdom's move counter (Lock Rule),
- * record the move and advance the turn.
+ * piece (including en passant), mark the piece as moved (disabling castling),
+ * move the Rook for a castling move, bump the destination kingdom's move
+ * counter (Lock Rule), record the move, update the en-passant target and
+ * advance the turn.
  */
 export function applyMove(state: GameState, move: Move, _config?: GameConfig): MoveOutcome {
   const piece = getPiece(state.board, move.from);
   if (!piece) {
     throw new Error(`No piece at ${move.from.face}:${move.from.row}:${move.from.col}`);
   }
-  const captured = getPiece(state.board, move.to) ?? null;
-  if (captured && captured.owner === piece.owner) {
+  const targetPiece = getPiece(state.board, move.to) ?? null;
+  if (targetPiece && targetPiece.owner === piece.owner) {
     throw new Error('Cannot capture your own piece');
+  }
+
+  let captured: Piece | null = targetPiece;
+  let board = withoutSquare(state.board, move.from);
+  if (targetPiece) board = withoutSquare(board, move.to);
+
+  // En passant: the captured pawn sits beside the mover, not on the target.
+  if (move.enPassant) {
+    const victimSquare: Square = { face: move.from.face, row: move.from.row, col: move.to.col };
+    const victim = getPiece(board, victimSquare);
+    if (victim) {
+      captured = victim;
+      board = withoutSquare(board, victimSquare);
+    }
   }
 
   let placed: Piece = { ...piece, hasMoved: true };
   if (move.promotion !== undefined) {
     placed = { ...placed, type: move.promotion };
   }
-
-  let board = withoutSquare(state.board, move.from);
-  if (captured) board = withoutSquare(board, move.to);
   board = withPiece(board, move.to, placed);
 
   // Castling moves the Rook to the other side of the King.
@@ -67,6 +79,7 @@ export function applyMove(state: GameState, move: Move, _config?: GameConfig): M
   if (captured) record.capturedPieceId = captured.id;
   if (move.promotion !== undefined) record.promotion = move.promotion;
   if (move.castling !== undefined) record.castling = move.castling;
+  if (move.enPassant) record.enPassant = true;
 
   const next: GameState = {
     ...state,
@@ -75,6 +88,21 @@ export function applyMove(state: GameState, move: Move, _config?: GameConfig): M
     moveHistory: [...state.moveHistory, record],
     status: 'PLAYING',
   };
+
+  // A pawn double-step exposes an en-passant target for exactly one reply.
+  if (
+    piece.type === 'pawn' &&
+    move.from.face === move.to.face &&
+    Math.abs(move.to.row - move.from.row) === 2
+  ) {
+    next.enPassantTarget = {
+      face: move.to.face,
+      row: (move.from.row + move.to.row) / 2,
+      col: move.to.col,
+    };
+  } else {
+    delete next.enPassantTarget;
+  }
 
   return { state: advanceTurn(next), captured };
 }

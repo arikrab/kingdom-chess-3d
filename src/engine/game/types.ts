@@ -41,6 +41,8 @@ export interface Move {
   crossesFace: boolean;
   /** Set for a castling move (the Rook move is implied). */
   castling?: 'kingside' | 'queenside';
+  /** Set when this move captures a pawn en passant. */
+  enPassant?: boolean;
 }
 
 export interface CooldownEntry {
@@ -71,6 +73,8 @@ export interface GameState {
   capturedKings: CapturedKingRecord[];
   cooldowns: CooldownEntry[];
   moveHistory: Move[];
+  /** Square a pawn may capture onto en passant on the next move. */
+  enPassantTarget?: Square;
   winner: PlayerColor | null;
   isDraw: boolean;
   status: GameStatus;

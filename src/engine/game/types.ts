@@ -19,6 +19,8 @@ export interface Piece {
   homeKingdomId?: FaceId;
   /** True once this King's kingdom has been won (roams as a battle piece). */
   isBattleKing?: boolean;
+  /** True once the piece has moved (disables castling for Kings/Rooks). */
+  hasMoved?: boolean;
 }
 
 export interface Kingdom {
@@ -37,6 +39,8 @@ export interface Move {
   promotion?: PieceType;
   /** Whether this move crossed a face edge. */
   crossesFace: boolean;
+  /** Set for a castling move (the Rook move is implied). */
+  castling?: 'kingside' | 'queenside';
 }
 
 export interface CooldownEntry {

@@ -1,3 +1,4 @@
+import type { Square } from '../types';
 import { getPiece, withPiece, withoutSquare } from './board';
 import type { GameConfig } from './config';
 import { advanceTurn } from './turn';
@@ -10,7 +11,8 @@ export interface MoveOutcome {
 
 /**
  * Apply an already-validated move: relocate the piece, remove any captured
- * piece, bump the destination kingdom's move counter (for the Lock Rule),
+ * piece, mark the piece as moved (disabling castling), move the Rook for a
+ * castling move, bump the destination kingdom's move counter (Lock Rule),
  * record the move and advance the turn.
  */
 export function applyMove(state: GameState, move: Move, _config?: GameConfig): MoveOutcome {
@@ -23,11 +25,32 @@ export function applyMove(state: GameState, move: Move, _config?: GameConfig): M
     throw new Error('Cannot capture your own piece');
   }
 
-  const placed: Piece = move.promotion !== undefined ? { ...piece, type: move.promotion } : piece;
+  let placed: Piece = { ...piece, hasMoved: true };
+  if (move.promotion !== undefined) {
+    placed = { ...placed, type: move.promotion };
+  }
 
   let board = withoutSquare(state.board, move.from);
   if (captured) board = withoutSquare(board, move.to);
   board = withPiece(board, move.to, placed);
+
+  // Castling moves the Rook to the other side of the King.
+  if (move.castling !== undefined) {
+    const rookFrom: Square = {
+      face: move.from.face,
+      row: move.from.row,
+      col: move.castling === 'kingside' ? 7 : 0,
+    };
+    const rookTo: Square = {
+      face: move.from.face,
+      row: move.from.row,
+      col: move.castling === 'kingside' ? 5 : 3,
+    };
+    const rook = getPiece(board, rookFrom);
+    if (rook) {
+      board = withPiece(withoutSquare(board, rookFrom), rookTo, { ...rook, hasMoved: true });
+    }
+  }
 
   const destination = state.kingdoms[move.to.face];
   const kingdoms = { ...state.kingdoms };
@@ -43,6 +66,7 @@ export function applyMove(state: GameState, move: Move, _config?: GameConfig): M
   };
   if (captured) record.capturedPieceId = captured.id;
   if (move.promotion !== undefined) record.promotion = move.promotion;
+  if (move.castling !== undefined) record.castling = move.castling;
 
   const next: GameState = {
     ...state,

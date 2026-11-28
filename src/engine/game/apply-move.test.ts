@@ -25,7 +25,7 @@ describe('applyMove', () => {
 
     expect(captured).toBeNull();
     expect(next.board[squareKey({ face: 'north', row: 3, col: 0 })]).toBeUndefined();
-    expect(next.board[squareKey({ face: 'north', row: 3, col: 3 })]).toEqual(whiteRook);
+    expect(next.board[squareKey({ face: 'north', row: 3, col: 3 })]).toMatchObject(whiteRook);
     expect(next.kingdoms.north.movesMade).toBe(1);
     expect(next.moveHistory).toHaveLength(1);
     expect(next.activePlayer).toBe('black');
@@ -42,7 +42,7 @@ describe('applyMove', () => {
     );
 
     expect(captured).toEqual(blackPawn);
-    expect(next.board[squareKey({ face: 'north', row: 0, col: 3 })]).toEqual(whiteRook);
+    expect(next.board[squareKey({ face: 'north', row: 0, col: 3 })]).toMatchObject(whiteRook);
     expect(next.moveHistory[0]?.capturedPieceId).toBe('bp');
   });
 
@@ -54,7 +54,7 @@ describe('applyMove', () => {
     );
 
     expect(next.board[squareKey({ face: 'north', row: 3, col: 7 })]).toBeUndefined();
-    expect(next.board[squareKey({ face: 'east', row: 3, col: 0 })]).toEqual(whiteRook);
+    expect(next.board[squareKey({ face: 'east', row: 3, col: 0 })]).toMatchObject(whiteRook);
     expect(next.moveHistory[0]?.crossesFace).toBe(true);
     expect(next.kingdoms.east.movesMade).toBe(1);
   });
@@ -72,5 +72,36 @@ describe('applyMove', () => {
         crossesFace: false,
       }),
     ).toThrow();
+  });
+});
+
+describe('castling in applyMove', () => {
+  it('moves both the King and the Rook and marks them as moved', () => {
+    const kingSquare = { face: 'north' as const, row: 7, col: 4 };
+    const rookSquare = { face: 'north' as const, row: 7, col: 7 };
+    const state = stateWith([
+      [kingSquare, { id: 'K', type: 'king', owner: 'white', originKingdomId: 'north' }],
+      [rookSquare, { id: 'R', type: 'rook', owner: 'white', originKingdomId: 'north' }],
+    ]);
+
+    const { state: next } = applyMove(state, {
+      pieceId: 'K',
+      from: kingSquare,
+      to: { face: 'north', row: 7, col: 6 },
+      crossesFace: false,
+      castling: 'kingside',
+    });
+
+    expect(next.board[squareKey({ face: 'north', row: 7, col: 6 })]).toMatchObject({
+      type: 'king',
+      hasMoved: true,
+    });
+    expect(next.board[squareKey({ face: 'north', row: 7, col: 5 })]).toMatchObject({
+      type: 'rook',
+      hasMoved: true,
+    });
+    expect(next.board[squareKey({ face: 'north', row: 7, col: 7 })]).toBeUndefined();
+    expect(next.board[squareKey({ face: 'north', row: 7, col: 4 })]).toBeUndefined();
+    expect(next.moveHistory[0]?.castling).toBe('kingside');
   });
 });

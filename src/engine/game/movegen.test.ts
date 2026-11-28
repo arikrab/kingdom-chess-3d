@@ -142,3 +142,65 @@ describe('cooldown', () => {
     expect(generateMoves(state, from, OPEN)).toEqual([]);
   });
 });
+
+describe('castling', () => {
+  const king: Square = { face: 'north', row: 7, col: 4 };
+  const kingRook: Square = { face: 'north', row: 7, col: 7 };
+  const queenRook: Square = { face: 'north', row: 7, col: 0 };
+
+  function castleState(extra: ReadonlyArray<[Square, Piece]> = []): GameState {
+    return stateWith([
+      [king, piece('K', 'king', 'white', 'north')],
+      [kingRook, piece('R', 'rook', 'white', 'north')],
+      ...extra,
+    ]);
+  }
+
+  it('offers kingside castling when the path is clear and unmoved', () => {
+    const m = generateMoves(castleState(), king, OPEN).find((move) => move.castling === 'kingside');
+    expect(m?.to).toEqual({ face: 'north', row: 7, col: 6 });
+  });
+
+  it('offers queenside castling when the queenside path is clear', () => {
+    const state = stateWith([
+      [king, piece('K', 'king', 'white', 'north')],
+      [queenRook, piece('R', 'rook', 'white', 'north')],
+    ]);
+    const m = generateMoves(state, king, OPEN).find((move) => move.castling === 'queenside');
+    expect(m?.to).toEqual({ face: 'north', row: 7, col: 2 });
+  });
+
+  it('does not castle after the king has moved', () => {
+    const state = stateWith([
+      [king, { ...piece('K', 'king', 'white', 'north'), hasMoved: true }],
+      [kingRook, piece('R', 'rook', 'white', 'north')],
+    ]);
+    expect(generateMoves(state, king, OPEN).some((m) => m.castling !== undefined)).toBe(false);
+  });
+
+  it('does not castle after the rook has moved', () => {
+    const state = stateWith([
+      [king, piece('K', 'king', 'white', 'north')],
+      [kingRook, { ...piece('R', 'rook', 'white', 'north'), hasMoved: true }],
+    ]);
+    expect(generateMoves(state, king, OPEN).some((m) => m.castling !== undefined)).toBe(false);
+  });
+
+  it('does not castle through a blocked path', () => {
+    const state = stateWith([
+      [king, piece('K', 'king', 'white', 'north')],
+      [kingRook, piece('R', 'rook', 'white', 'north')],
+      [{ face: 'north', row: 7, col: 5 }, piece('B', 'bishop', 'white', 'north')],
+    ]);
+    expect(generateMoves(state, king, OPEN).some((m) => m.castling !== undefined)).toBe(false);
+  });
+
+  it('does not castle while in check', () => {
+    const state = stateWith([
+      [king, piece('K', 'king', 'white', 'north')],
+      [kingRook, piece('R', 'rook', 'white', 'north')],
+      [{ face: 'north', row: 0, col: 4 }, piece('r', 'rook', 'black', 'north')],
+    ]);
+    expect(generateMoves(state, king, OPEN).some((m) => m.castling !== undefined)).toBe(false);
+  });
+});

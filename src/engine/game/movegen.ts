@@ -1,10 +1,12 @@
+import { isFaceId } from '../types';
 import type { Square } from '../types';
 import { getPiece } from './board';
 import { BELT_ROWS, BELT_WIDTH, fromBelt, toBelt, wrapCol } from './belt';
 import type { GameConfig } from './config';
 import { isOnCooldown } from './cooldown';
 import { canCrossBoundary } from './movement';
-import type { GameState, Move, Piece } from './types';
+import { otherPlayer } from './turn';
+import type { GameState, Move, Piece, PlayerColor } from './types';
 
 type Delta = readonly [number, number];
 
@@ -32,8 +34,19 @@ const KNIGHT_DELTAS: readonly Delta[] = [
   [2, 1],
 ];
 
+export interface MoveGenOptions {
+  /** Include castling moves (default true). */
+  readonly allowCastling?: boolean;
+  /** Generate moves for a piece on cooldown (used by attack detection). */
+  readonly ignoreCooldown?: boolean;
+}
+
 function rowOk(row: number): boolean {
   return row >= 0 && row < BELT_ROWS;
+}
+
+function sameSquare(a: Square, b: Square): boolean {
+  return a.face === b.face && a.row === b.row && a.col === b.col;
 }
 
 function canOccupy(
@@ -49,22 +62,118 @@ function canOccupy(
   return true;
 }
 
+function pawnAttacks(piece: Piece, from: Square, target: Square): boolean {
+  const bf = toBelt(from);
+  const bt = toBelt(target);
+  if (bf === null || bt === null) return false;
+  const dir = piece.owner === 'white' ? -1 : 1;
+  if (bt.row !== bf.row + dir) return false;
+  let dc = bt.col - bf.col;
+  dc = ((dc % BELT_WIDTH) + BELT_WIDTH) % BELT_WIDTH;
+  if (dc > BELT_WIDTH / 2) dc -= BELT_WIDTH;
+  return Math.abs(dc) === 1;
+}
+
+/** Whether `target` is attacked by any piece of `byPlayer`. */
+export function isSquareAttacked(
+  state: GameState,
+  target: Square,
+  byPlayer: PlayerColor,
+  config: GameConfig,
+): boolean {
+  for (const [key, piece] of Object.entries(state.board)) {
+    if (piece.owner !== byPlayer) continue;
+    const [faceRaw, rowRaw, colRaw] = key.split(':');
+    if (faceRaw === undefined || rowRaw === undefined || colRaw === undefined) continue;
+    if (!isFaceId(faceRaw)) continue;
+    const from: Square = { face: faceRaw, row: Number(rowRaw), col: Number(colRaw) };
+    if (piece.type === 'pawn') {
+      if (pawnAttacks(piece, from, target)) return true;
+      continue;
+    }
+    const moves = generateMoves(state, from, config, { allowCastling: false, ignoreCooldown: true });
+    if (moves.some((m) => sameSquare(m.to, target))) return true;
+  }
+  return false;
+}
+
+function generateCastling(
+  state: GameState,
+  piece: Piece,
+  from: Square,
+  config: GameConfig,
+): Move[] {
+  if (piece.hasMoved) return [];
+  if (from.col !== 4) return [];
+
+  const enemy = otherPlayer(piece.owner);
+  const squareAt = (col: number): Square => ({ face: from.face, row: from.row, col });
+  const empty = (col: number): boolean => getPiece(state.board, squareAt(col)) === undefined;
+  const attacked = (col: number): boolean => isSquareAttacked(state, squareAt(col), enemy, config);
+  const castlingMove = (to: Square, castling: 'kingside' | 'queenside'): Move => ({
+    pieceId: piece.id,
+    from,
+    to,
+    crossesFace: false,
+    castling,
+  });
+
+  const result: Move[] = [];
+  if (attacked(4)) return result;
+
+  const kingsideRook = getPiece(state.board, squareAt(7));
+  if (
+    kingsideRook &&
+    kingsideRook.type === 'rook' &&
+    kingsideRook.owner === piece.owner &&
+    !kingsideRook.hasMoved &&
+    empty(5) &&
+    empty(6) &&
+    !attacked(5) &&
+    !attacked(6)
+  ) {
+    result.push(castlingMove(squareAt(6), 'kingside'));
+  }
+
+  const queensideRook = getPiece(state.board, squareAt(0));
+  if (
+    queensideRook &&
+    queensideRook.type === 'rook' &&
+    queensideRook.owner === piece.owner &&
+    !queensideRook.hasMoved &&
+    empty(1) &&
+    empty(2) &&
+    empty(3) &&
+    !attacked(3) &&
+    !attacked(2)
+  ) {
+    result.push(castlingMove(squareAt(2), 'queenside'));
+  }
+
+  return result;
+}
+
 /**
  * Pseudo-legal moves for the piece on `from`.
  *
  * Movement is defined on the belt cylinder: horizontal steps wrap around the
  * four kingdoms (north→east→south→west→north); vertical steps stop at the top
  * and bottom rims (Top/Bottom are ignored). Knights, bishops, rooks, queens and
- * kings all extend across the ring; only pawns move straight within a kingdom
- * (their diagonal captures may still wrap onto a neighbouring board).
+ * kings all extend across the ring; pawns move straight within a kingdom but
+ * their diagonal captures may wrap.
  *
- * Castling / en passant are standard and kept for the interactive layer; this
- * function returns their prerequisite moves only through normal king/pawn moves.
+ * Kings also get standard castling when the King and Rook are unmoved, the path
+ * is empty, and the King does not start in, pass through, or land on check.
  */
-export function generateMoves(state: GameState, from: Square, config: GameConfig): Move[] {
+export function generateMoves(
+  state: GameState,
+  from: Square,
+  config: GameConfig,
+  options: MoveGenOptions = {},
+): Move[] {
   const piece = getPiece(state.board, from);
   if (!piece) return [];
-  if (isOnCooldown(state, piece.id)) return [];
+  if (!options.ignoreCooldown && isOnCooldown(state, piece.id)) return [];
   const belt = toBelt(from);
   if (belt === null) return [];
 
@@ -117,6 +226,10 @@ export function generateMoves(state: GameState, from: Square, config: GameConfig
       }
     }
     return moves;
+  }
+
+  if (piece.type === 'king' && options.allowCastling !== false) {
+    for (const move of generateCastling(state, piece, from, config)) moves.push(move);
   }
 
   const deltas =

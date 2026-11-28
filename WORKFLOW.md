@@ -118,6 +118,9 @@ mode select / cooldown HUD / save-load → Capacitor/Tauri hardening.
 | 13 | `feat(ui): double-click on arrows/rotate = 90° (tap stays 15°)` | tsc + vitest + CDP | [x] |
 | 14 | `feat(ui): green edge indicators on dominant face; triple-tap snaps that board flat with the edge at the bottom` | tsc + vitest + CDP | [x] |
 | 15 | `feat(ui): double-tap edges with fast snap; edge indicators moved outward` | tsc + vitest + CDP | [x] |
+| 16 | `feat(ui): per-tile coordinates on every board (a1..h8, ea1, wa1, ba1, ...)` | tsc + vitest + CDP | [x] |
+| 17 | `docs: conversation log + rule adjustments (N/S/E/W cross, Top/Bottom isolated)` | docs | [x] |
+| 18 | `feat(engine): gameplay foundation (types, config, board, turn, serialize, state) + tests` | tsc + vitest | [x] |
 
 Post-gate gameplay commits are appended here once Phase 5 begins.
 
@@ -142,6 +145,9 @@ Post-gate gameplay commits are appended here once Phase 5 begins.
 | v0.13 | Green translucent edge indicators on the dominant (most-visible) face; triple-tap an edge snaps that board flat with the tapped edge at the bottom (a1 edge = bottom) | user: triple-tap an edge to view the board from that side |
 | v0.14 | Edge gesture is double-tap (not triple), snaps with a fast 150ms animation; indicators moved OUTSIDE the board edges so they no longer cover the edge squares | user: double-tap + fast animation + outward indicators |
 | v0.15 | Edge indicator size doubled (12px -> 24px) | user: make indicators twice as big |
+| v0.16 | Per-tile coordinates rendered on all six boards (North a1..h8; ea1/wa1/sa1/ta1/ba1 for the other faces) | user: add each tile's symbol |
+| v0.17 | Gameplay foundation: GameState/Piece/Kingdom/Move types, config-driven rules (N/S/E/W cross-face, Top/Bottom isolated), board/turn/serialize/state helpers + 12 tests | start game-logic step |
+| v0.18 | Conversation log (15 exchanges) + updated rule-guideline notes | user: log all conversations |
 
 **Design decisions (changelog):**
 - **2D boards on a CSS 3D cube, not WebGL/Three.js** — portability (Capacitor/

@@ -5,7 +5,13 @@ import { getPiece } from './board';
 import { BELT_ROWS, BELT_WIDTH, fromBelt, toBelt, wrapCol } from './belt';
 import type { GameConfig } from './config';
 import { isOnCooldown } from './cooldown';
-import { canCrossBoundary, canEnterTopBottom } from './movement';
+import {
+  canCrossBoundary,
+  canEnterTopBottom,
+  KNIGHT_EDGE_UNLOCK_BOARD_MOVES,
+  KNIGHT_EDGE_UNLOCK_TOTAL_PLIES,
+  pliesPlayed,
+} from './movement';
 import { otherPlayer } from './turn';
 import type { GameState, Move, Piece, PlayerColor } from './types';
 
@@ -297,11 +303,30 @@ function generateTopBottomMoves(state: GameState, piece: Piece, from: Square): M
       if (res.face !== from.face && !own(res)) {
         const target = getPiece(state.board, res);
         // No capturing backwards out of Top/Bottom until both colours are in.
-        if (target === undefined || bothColorsOnTopBottom(state)) add(res);
+        if (target === undefined || bothColorsOnTopBottom(state)) {
+          const srcUnlocked =
+            (state.kingdoms[from.face]?.movesMade ?? 0) >= KNIGHT_EDGE_UNLOCK_BOARD_MOVES ||
+            pliesPlayed(state) >= KNIGHT_EDGE_UNLOCK_TOTAL_PLIES;
+          const sameSide = piece.owner === 'white' ? res.row >= 6 : res.row <= 1;
+          if (srcUnlocked || sameSide) add(res);
+        }
       }
     }
   }
   return moves;
+}
+
+/** Whether the active player has at least one legal move (stalemate check). */
+export function hasLegalMoves(state: GameState, config: GameConfig): boolean {
+  for (const [key, piece] of Object.entries(state.board)) {
+    if (piece.owner !== state.activePlayer) continue;
+    const [faceRaw, rowRaw, colRaw] = key.split(':');
+    if (faceRaw === undefined || rowRaw === undefined || colRaw === undefined) continue;
+    if (!isFaceId(faceRaw)) continue;
+    const from: Square = { face: faceRaw, row: Number(rowRaw), col: Number(colRaw) };
+    if (generateMoves(state, from, config, { allowCastling: false }).length > 0) return true;
+  }
+  return false;
 }
 
 /**

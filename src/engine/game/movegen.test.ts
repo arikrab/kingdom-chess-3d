@@ -324,6 +324,7 @@ describe('Top/Bottom backward-capture lock', () => {
       [rookFrom, piece('wr', 'rook', 'white', 'top')],
       [target, piece('bp', 'pawn', 'black', 'south')],
     ]);
+    state.kingdoms.top.movesMade = 14; // same-side exit unlocked; backward lock still applies
     const moves = generateMoves(state, rookFrom, OPEN);
     expect(moves.some((m) => m.to.face === 'south')).toBe(false);
   });
@@ -334,6 +335,7 @@ describe('Top/Bottom backward-capture lock', () => {
       [target, piece('bp', 'pawn', 'black', 'south')],
       [{ face: 'top', row: 5, col: 5 }, piece('bp2', 'pawn', 'black', 'top')],
     ]);
+    state.kingdoms.top.movesMade = 14;
     const moves = generateMoves(state, rookFrom, OPEN);
     expect(moves.some((m) => m.to.face === 'south')).toBe(true);
   });
@@ -359,5 +361,23 @@ describe('same-colour-side entry (reported King breach)', () => {
     state.kingdoms.top.movesMade = 14;
     const moves = generateMoves(state, from, OPEN);
     expect(moves.some((m) => m.to.face === 'top')).toBe(true);
+  });
+});
+
+describe('same-colour-side exit from Top/Bottom', () => {
+  const from: Square = { face: 'bottom', row: 0, col: 4 };
+  const whiteSide: Square = { face: 'north', row: 7, col: 4 };
+
+  it('forbids a Black King on Bottom exiting onto the White side of the belt', () => {
+    const state = stateWith([[from, piece('bk', 'king', 'black', 'bottom')]]);
+    const moves = generateMoves(state, from, OPEN);
+    expect(moves.some((m) => m.to.face === 'north')).toBe(false);
+  });
+
+  it('allows the exit once the Bottom kingdom is unlocked', () => {
+    const state = stateWith([[from, piece('bk', 'king', 'black', 'bottom')]]);
+    state.kingdoms.bottom.movesMade = 14;
+    const moves = generateMoves(state, from, OPEN);
+    expect(moves.some((m) => m.to.face === 'north' && m.to.row === whiteSide.row)).toBe(true);
   });
 });

@@ -2,6 +2,7 @@ import {
   applyMove,
   canEnterTopBottom,
   chooseBotMove,
+  hasLegalMoves,
   generateMoves,
   isFaceId,
   knightCubeJumps,
@@ -329,6 +330,12 @@ export function createGameController(options: {
     options.onMove?.(move);
     if (capturedPiece?.type === 'king') {
       showWinToast('♚ King captured — that kingdom is won!');
+    }
+    // Either side running out of legal moves ends the game (draw / stalemate).
+    if (!hasLegalMoves(state, config)) {
+      showWinToast('No legal moves — game over (draw).');
+      cancelBot();
+      return;
     }
     scheduleBot();
   }

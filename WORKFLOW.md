@@ -123,6 +123,7 @@ mode select / cooldown HUD / save-load → Capacitor/Tauri hardening.
 | 18 | `feat(engine): gameplay foundation (types, config, board, turn, serialize, state) + tests` | tsc + vitest | [x] |
 | 19 | `feat(ui): rank numbers on outer columns only (remove per-tile coords)` | tsc + vitest + CDP | [x] |
 | 20 | `fix(ui): board border notation (letters a-h top/bottom, rank numbers 8-1 left/right)` | tsc + vitest + CDP | [x] |
+| 21 | `feat(engine): movement core (belt cross-face, applyMove, Lock Rule) + cooldown + tie-breaker + tests` | tsc + vitest | [x] |
 
 Post-gate gameplay commits are appended here once Phase 5 begins.
 
@@ -152,6 +153,7 @@ Post-gate gameplay commits are appended here once Phase 5 begins.
 | v0.18 | Conversation log (15 exchanges) + updated rule-guideline notes | user: log all conversations |
 | v0.19 | Notation cleanup: only rank numbers 8..1 on the outer left/right columns; per-tile letter/number labels removed | user: remove clutter, keep numbers on the outer sides |
 | v0.20 | Border notation: file letters a-h along the top and bottom edges, rank numbers 8..1 centred on the left/right edges | user: letters top/bottom, numbers centred on the sides |
+| v0.21 | Gameplay core: belt-restricted cross-face stepping (N/S/E/W only, Top/Bottom blocked), Lock Rule, applyMove state transition, cooldown manager, 3-3 tie-breaker resolver + 18 new tests (62 total) | continue the plan |
 
 **Design decisions (changelog):**
 - **2D boards on a CSS 3D cube, not WebGL/Three.js** — portability (Capacitor/

@@ -142,6 +142,7 @@ mode select / cooldown HUD / save-load → Capacitor/Tauri hardening.
 | 37 | `fix(engine): knight own-side Top/Bottom entry is unrestricted; row limit only for cross-side entry` | tsc + vitest | [x] |
 | 38 | `feat(ui): start menu (Play / Test rules) + in-app rule-test runner (scenario cards with descriptions, auto-play 1.5s, Stop button)` | tsc + vitest + CDP | [x] |
 | 39 | `feat(engine,ui): belt→Top/Bottom entry crossing, promotion chooser bar, per-piece variation, entry + win scenarios` | tsc + vitest + CDP | [x] |
+| 40 | `feat(engine,ui): Knight Top/Bottom entry jumps + can/can't entry markers on selection + knight entry/blocked scenarios` | tsc + vitest + CDP | [x] |
 
 Post-gate gameplay commits are appended here once Phase 5 begins.
 
@@ -190,6 +191,7 @@ Post-gate gameplay commits are appended here once Phase 5 begins.
 | v0.37 | Clarified the knight entry: the regular same-side entry into Top/Bottom is unrestricted (any row from the start). The 14/80 row limit applies only when a Knight crosses from the OPPOSITE side (middle rows 4-6 first, edges after unlock). Badge tooltip explains both. 1 new test (94 total) | user: regular same-side entry, knight can enter freely |
 | v0.38 | In-app test harness: start menu with **Play the game** / **Test the rules**, 7 scripted scenarios each with a plain-language description (rook belt slide, bishop colour, knight seam jump, en passant, castling, promotion, Top playability). Each scenario loads its own position, snaps/keeps a suitable view, auto-plays one move every 1.5s and has a **Stop** button; progress + completion are shown. `?menu=0`/`?face=` skip the menu for QA | user: in-game test scenarios, 1.5s auto-move, stop button, menu + descriptions |
 | v0.39 | Belt → Top/Bottom entry is now generated (King/Rook/Queen slide through their own starting edge; wrong-side entry is refused). Promotion now opens a **chooser bar** (Queen/Rook/Bishop/Knight) instead of auto-queening. Pieces get a stable per-piece tilt/scale/offset for a less mechanical look. 3 new movement tests (97) + 3 new scenarios: Enter Top, Enter Bottom, Win-by-King-capture (with a toast) = 10 scenarios | user: test entry to top/bottom, promotion bar, randomize pieces, win scenarios |
+| v0.40 | Knight (horse) entry into Top/Bottom: `knightCubeJumps` composes the L-jump over cube edges; belt Knights now generate entry jumps (own side free, opposite side gated by 14/80). Selecting a Knight marks the forbidden Top/Bottom entry squares with a red dashed ring (legal jumps stay green) so 'can / can't go' is visible. 3 new tests (100) + 2 scenarios (Knight jumps into Top; Knight blocked from Top) = 12 scenarios | user: add horses rules to enter from the side, selecting to see where you can and can't go |
 
 **Design decisions (changelog):**
 - **2D boards on a CSS 3D cube, not WebGL/Three.js** — portability (Capacitor/

@@ -114,6 +114,7 @@ mode select / cooldown HUD / save-load → Capacitor/Tauri hardening.
 | 9 | `feat(ui): diagonal-corner rotation buttons; tap=15°, drag=90° (remove step toggle)` | tsc + vitest + CDP | [x] |
 | 10 | `feat(ui): arrows at board sides; Z-rotate buttons on top diagonals` | tsc + vitest + CDP + mobile | [x] |
 | 11 | `feat(ui): screen-space matrix rotation (no inverted controls); arrow sliders; Shift+mouse rotate` | tsc + vitest + CDP | [x] |
+| 12 | `fix(ui): Shift + mouse/drag rotates on Z (board roll)` | tsc + vitest + CDP | [x] |
 
 Post-gate gameplay commits are appended here once Phase 5 begins.
 
@@ -133,6 +134,7 @@ Post-gate gameplay commits are appended here once Phase 5 begins.
 | v0.8 | Step toggle removed; rotation buttons on the four diagonal corners; tap = 15° nudge, drag = 90° whole-face | drag the button to do a whole-face turn; buttons on the diagonals |
 | v0.9 | Up/down/left/right arrows at the four sides; board-Z rotate buttons on the top diagonals | layout per user diagram: rotate on top diagonals, arrows on sides |
 | v0.10 | Orientation is a 3x3 matrix; every rotation premultiplies a fixed screen axis (fixes inverted controls). Arrow buttons are drag sliders (tap = 15°). Shift + mouse-move rotates. | rotating the cube inverted the controls; arrows should scrub like sliders; Shift+mouse rotate |
+| v0.11 | Shift + mouse / Shift + drag now rolls on the Z axis (front face fixed, top face rotates) instead of X/Y orbit | user: shift+rotation is z rotate |
 
 **Design decisions (changelog):**
 - **2D boards on a CSS 3D cube, not WebGL/Three.js** — portability (Capacitor/

@@ -1,4 +1,4 @@
-import { FACE_IDS, SNAP_ROTATIONS } from '../../engine';
+import { FACE_IDS, SNAP_ROTATIONS, facePlacement } from '../../engine';
 import type { FaceId, Square, Vec3 } from '../../engine';
 
 /** 3×3 rotation matrix, row-major. */
@@ -138,6 +138,10 @@ function axisRotation(axis: 'X' | 'Y' | 'Z', deg: number): Mat3 {
 /** CSS-space orientation whose net rotation is rotateX(rx) rotateY(ry). */
 function mat3FromEulerCss(rx: number, ry: number): Mat3 {
   return mat3Mul(rotX(rx), rotY(ry));
+}
+
+function mat3Transpose(m: Mat3): Mat3 {
+  return [m[0], m[3], m[6], m[1], m[4], m[7], m[2], m[5], m[8]];
 }
 
 function mat3Apply(m: Mat3, v: Vec3): Vec3 {
@@ -427,6 +431,12 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
     autoButton.classList.toggle('is-active', autoRotate);
     for (const [face, el] of faceElements) {
       el.classList.toggle('is-dominant', face === front);
+      // Billboard pieces: counter-rotate each face's 3D orientation so pieces
+      // lie flat when the face is front-on and stand up as the face tilts.
+      const placement = facePlacement(face);
+      const placeM = mat3FromEulerCss(-placement.rotateX, placement.rotateY);
+      const faceM = mat3Mul(orientation, placeM);
+      el.style.setProperty('--piece-billboard', mat3ToCss(mat3Transpose(faceM), 1));
     }
   }
 

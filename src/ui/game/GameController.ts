@@ -67,6 +67,10 @@ export function createGameController(options: {
     );
   }
 
+  function faceEl(face: FaceId): HTMLElement | null {
+    return cube.querySelector<HTMLElement>(`.face[data-face="${face}"]`);
+  }
+
   function allSquares(): HTMLElement[] {
     return Array.from(cube.querySelectorAll<HTMLElement>('.board-square'));
   }
@@ -78,20 +82,23 @@ export function createGameController(options: {
   }
 
   function renderPieces(): void {
-    for (const el of allSquares()) {
-      const existing = el.querySelector('.piece');
-      if (existing) existing.remove();
-    }
+    // Pieces are direct children of the face so their 3D billboard transform is
+    // not flattened by the grid/square nesting.
+    for (const el of cube.querySelectorAll('.piece')) el.remove();
     for (const [key, piece] of Object.entries(state.board)) {
       const [faceRaw, rowRaw, colRaw] = key.split(':');
       if (faceRaw === undefined || rowRaw === undefined || colRaw === undefined) continue;
       if (!isFaceId(faceRaw)) continue;
-      const el = squareEl({ face: faceRaw, row: Number(rowRaw), col: Number(colRaw) });
-      if (!el) continue;
+      const face = faceEl(faceRaw);
+      if (!face) continue;
+      const row = Number(rowRaw);
+      const col = Number(colRaw);
       const span = document.createElement('span');
       span.className = `piece ${piece.owner}`;
       span.textContent = FILLED[piece.type];
-      el.appendChild(span);
+      span.style.left = `${col * 12.5}%`;
+      span.style.top = `${row * 12.5}%`;
+      face.appendChild(span);
     }
   }
 

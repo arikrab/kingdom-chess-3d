@@ -1,6 +1,7 @@
 import { DEFAULT_CONFIG, FACE_IDS } from '../engine';
 import type { FaceId } from '../engine';
 import { createCubeControls } from './cube/CubeControls';
+import type { CubeControls } from './cube/CubeControls';
 import { createCubeScene } from './cube/CubeScene';
 import { createDemoGame } from './game/demo';
 import { createGameController } from './game/GameController';
@@ -19,15 +20,17 @@ const scene = createCubeScene();
 app.appendChild(scene.scene);
 
 const config = { ...DEFAULT_CONFIG, lockRuleEnabled: false };
+let controls: CubeControls | undefined;
 const game = createGameController({
   cube: scene.cube,
   // Lock rule off for the demo so cross-board moves are immediately visible.
   config,
   state: createDemoGame(),
+  onMove: (move) => controls?.highlightPlane(move.to.face),
 });
 app.appendChild(game.element);
 
-const controls = createCubeControls({
+controls = createCubeControls({
   cube: scene.cube,
   scene: scene.scene,
   onSquareTap: (square) => game.onTap(square),
@@ -37,8 +40,9 @@ app.appendChild(controls.hud);
 const menu = createMenu({
   game,
   config,
-  snapTo: (face) => controls.snapTo(face),
-  resetView: () => controls.resetView(),
+  snapTo: (face) => controls?.snapTo(face),
+  resetView: () => controls?.resetView(),
+  setFlip: (flip) => controls?.setFlip(flip),
   newGame: () => game.loadState(createDemoGame()),
 });
 app.appendChild(menu.element);

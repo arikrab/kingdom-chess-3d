@@ -216,6 +216,10 @@ export interface CubeControls {
   snapTo(face: FaceId): void;
   /** Return to the angled 3D "home" view. */
   resetView(): void;
+  /** When true, snapped boards are rotated 180° (Black's perspective). */
+  setFlip(flip: boolean): void;
+  /** Highlight the HUD plane button + face where the last move was played. */
+  highlightPlane(face: FaceId | null): void;
   dispose(): void;
 }
 
@@ -230,6 +234,7 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
   let orientation: Mat3 = HOME_ORIENTATION;
   let zoom = 1;
   let autoRotate = false;
+  let flipped = false;
   let rafId: number | null = null;
   let dragging = false;
   let sliderActive = false;
@@ -329,8 +334,18 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
   function snapTo(face: FaceId): void {
     setAutoRotate(false);
     activeFace = face;
-    orientation = snapOrientation(face);
+    const base = snapOrientation(face);
+    orientation = flipped ? mat3Mul(rotZ(180), base) : base;
     applyOrientation(true);
+  }
+
+  function setFlip(flip: boolean): void {
+    flipped = flip;
+  }
+
+  function highlightPlane(face: FaceId | null): void {
+    for (const [id, btn] of faceButtons) btn.classList.toggle('is-last-move', id === face);
+    for (const [id, el] of faceElements) el.classList.toggle('is-last-move', id === face);
   }
 
   function showHome(): void {
@@ -668,6 +683,8 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
     hud,
     snapTo,
     resetView: showHome,
+    setFlip,
+    highlightPlane,
     dispose: () => {
       setAutoRotate(false);
       scene.removeEventListener('pointerdown', onPointerDown);

@@ -35,9 +35,10 @@ export function createMenu(options: {
   config: GameConfig;
   snapTo: (face: FaceId) => void;
   resetView: () => void;
+  setFlip: (flip: boolean) => void;
   newGame: () => void;
 }): MenuHandle {
-  const { game, config, snapTo, resetView, newGame } = options;
+  const { game, config, snapTo, resetView, setFlip, newGame } = options;
 
   const root = el('div', 'menu');
   root.hidden = true;
@@ -102,12 +103,42 @@ export function createMenu(options: {
       el('div', 'menu-card-desc', difficulty.desc),
     );
     const startBtn = el('button', 'menu-btn menu-btn-small', `Play vs ${difficulty.title}`);
-    startBtn.addEventListener('click', () => startBot(difficulty.id));
+    startBtn.addEventListener('click', () => showColors(difficulty.id));
     card.append(startBtn);
     botsList.append(card);
   }
   bots.append(botsHead, botsList);
-  root.append(start, tests, bots);
+
+  // Play-as colour screen
+  const colors = el('div', 'menu-screen menu-tests');
+  const colorsHead = el('div', 'menu-tests-head');
+  const colorsBack = el('button', 'menu-back', '← Back');
+  const colorsTitle = el('div', 'menu-tests-title', 'Play as');
+  colorsHead.append(colorsBack, colorsTitle);
+  const colorsList = el('div', 'menu-tests-list');
+  let pendingDifficulty: BotDifficulty = 'easy';
+  const COLOR_CHOICES: readonly { id: 'white' | 'black' | 'random'; title: string; desc: string }[] = [
+    { id: 'white', title: 'White', desc: 'You move first; boards keep their normal orientation.' },
+    {
+      id: 'black',
+      title: 'Black',
+      desc: 'The bot moves first; using the plane switcher flips each board to your side.',
+    },
+    { id: 'random', title: 'Random', desc: 'Coin-flip which side you get.' },
+  ];
+  for (const choice of COLOR_CHOICES) {
+    const card = el('div', 'menu-card');
+    card.append(
+      el('div', 'menu-card-title', choice.title),
+      el('div', 'menu-card-desc', choice.desc),
+    );
+    const run = el('button', 'menu-btn menu-btn-small', `Play as ${choice.title}`);
+    run.addEventListener('click', () => startBot(pendingDifficulty, choice.id));
+    card.append(run);
+    colorsList.append(card);
+  }
+  colors.append(colorsHead, colorsList);
+  root.append(start, tests, bots, colors);
 
   // Running-a-test panel (fixed at the bottom so the board stays visible)
   const panel = el('div', 'test-panel');
@@ -137,6 +168,7 @@ export function createMenu(options: {
     start.hidden = false;
     tests.hidden = true;
     bots.hidden = true;
+    colors.hidden = true;
     root.hidden = false;
   }
 
@@ -146,6 +178,7 @@ export function createMenu(options: {
     start.hidden = true;
     tests.hidden = false;
     bots.hidden = true;
+    colors.hidden = true;
     root.hidden = false;
   }
 
@@ -155,6 +188,18 @@ export function createMenu(options: {
     start.hidden = true;
     tests.hidden = true;
     bots.hidden = false;
+    colors.hidden = true;
+    root.hidden = false;
+  }
+
+  function showColors(difficulty: BotDifficulty): void {
+    stopTimer();
+    pendingDifficulty = difficulty;
+    panel.hidden = true;
+    start.hidden = true;
+    tests.hidden = true;
+    bots.hidden = true;
+    colors.hidden = false;
     root.hidden = false;
   }
 
@@ -164,17 +209,24 @@ export function createMenu(options: {
     panel.hidden = true;
     root.hidden = true;
     game.setMode({ bot: null });
+    setFlip(false);
     newGame();
   }
 
-  function startBot(difficulty: BotDifficulty): void {
+  function startBot(
+    difficulty: BotDifficulty,
+    humanChoice: 'white' | 'black' | 'random',
+  ): void {
+    const human = humanChoice === 'random' ? (Math.random() < 0.5 ? 'white' : 'black') : humanChoice;
+    const botColor = human === 'white' ? 'black' : 'white';
     stopTimer();
     running = null;
     panel.hidden = true;
     root.hidden = true;
     game.setMode({ bot: null });
     newGame();
-    game.setMode({ bot: { color: 'black', difficulty } });
+    setFlip(human === 'black');
+    game.setMode({ bot: { color: botColor, difficulty } });
   }
 
   function hide(): void {
@@ -238,6 +290,7 @@ export function createMenu(options: {
   twoPlayerBtn.addEventListener('click', startHotSeat);
   botBtn.addEventListener('click', showBots);
   botsBack.addEventListener('click', showStart);
+  colorsBack.addEventListener('click', showBots);
   testBtn.addEventListener('click', showTests);
   back.addEventListener('click', showStart);
   stopBtn.addEventListener('click', () => {

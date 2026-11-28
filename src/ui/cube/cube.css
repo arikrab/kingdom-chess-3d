@@ -503,3 +503,14 @@ body {
     font-size: 10px;
   }
 }
+
+/* Plane switcher / face where the last move was played */
+.btn.is-last-move {
+  border-color: rgba(255, 196, 96, 0.85);
+  color: #ffe6b0;
+  box-shadow: 0 0 12px rgba(255, 196, 96, 0.35);
+}
+
+.face.is-last-move {
+  box-shadow: 0 0 0 2px rgba(255, 196, 96, 0.8), 0 0 22px rgba(255, 196, 96, 0.35);
+}

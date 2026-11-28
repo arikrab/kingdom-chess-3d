@@ -186,6 +186,23 @@ function generateCastling(
 }
 
 /**
+ * True once both colours have at least one piece on the Top/Bottom faces. Until
+ * then pieces on Top/Bottom may not capture "backwards" out onto the belt.
+ */
+function bothColorsOnTopBottom(state: GameState): boolean {
+  let white = false;
+  let black = false;
+  for (const [key, piece] of Object.entries(state.board)) {
+    const face = key.slice(0, key.indexOf(':'));
+    if (face !== 'top' && face !== 'bottom') continue;
+    if (piece.owner === 'white') white = true;
+    else black = true;
+    if (white && black) return true;
+  }
+  return false;
+}
+
+/**
  * Moves for a piece standing on the Top or Bottom face. These faces are plain
  * 8x8 boards: pieces slide/jump inside the face, and a cardinal move that leaves
  * an edge steps onto the adjacent belt face.
@@ -277,7 +294,11 @@ function generateTopBottomMoves(state: GameState, piece: Piece, from: Square): M
         col: from.col + dc * steps,
       };
       const res = stepCardinal(last.face, last.row, last.col, dir).square;
-      if (res.face !== from.face && !own(res)) add(res);
+      if (res.face !== from.face && !own(res)) {
+        const target = getPiece(state.board, res);
+        // No capturing backwards out of Top/Bottom until both colours are in.
+        if (target === undefined || bothColorsOnTopBottom(state)) add(res);
+      }
     }
   }
   return moves;

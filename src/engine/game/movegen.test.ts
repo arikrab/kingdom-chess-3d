@@ -292,3 +292,28 @@ describe('Knight entry into Top/Bottom', () => {
     expect(moves.some((m) => m.to.face === 'top')).toBe(true);
   });
 });
+
+describe('Top/Bottom backward-capture lock', () => {
+  const rookFrom: Square = { face: 'top', row: 0, col: 3 };
+  // top(0,3) UP exits onto south(0,4)
+  const target: Square = { face: 'south', row: 0, col: 4 };
+
+  it('blocks capturing backwards out of Top until both colours are in', () => {
+    const state = stateWith([
+      [rookFrom, piece('wr', 'rook', 'white', 'top')],
+      [target, piece('bp', 'pawn', 'black', 'south')],
+    ]);
+    const moves = generateMoves(state, rookFrom, OPEN);
+    expect(moves.some((m) => m.to.face === 'south')).toBe(false);
+  });
+
+  it('allows the backward capture once both colours are on Top/Bottom', () => {
+    const state = stateWith([
+      [rookFrom, piece('wr', 'rook', 'white', 'top')],
+      [target, piece('bp', 'pawn', 'black', 'south')],
+      [{ face: 'top', row: 5, col: 5 }, piece('bp2', 'pawn', 'black', 'top')],
+    ]);
+    const moves = generateMoves(state, rookFrom, OPEN);
+    expect(moves.some((m) => m.to.face === 'south')).toBe(true);
+  });
+});

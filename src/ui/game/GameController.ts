@@ -82,9 +82,12 @@ export function createGameController(options: {
   config: GameConfig;
   state: GameState;
   bot?: { color: PlayerColor; difficulty: BotDifficulty } | null;
+  /** Notified after every applied move (used to highlight the last plane). */
+  onMove?: (move: Move) => void;
 }): GameController {
   const { cube, config } = options;
   let state = options.state;
+  let lastMove: Move | null = null;
   let bot: { color: PlayerColor; difficulty: BotDifficulty } | null = options.bot ?? null;
   let botThinking = false;
   let botTimer: number | undefined;
@@ -272,6 +275,15 @@ export function createGameController(options: {
     }
   }
 
+  function renderLastMove(): void {
+    for (const el of cube.querySelectorAll('.last-from, .last-to')) {
+      el.classList.remove('last-from', 'last-to');
+    }
+    if (!lastMove) return;
+    squareEl(lastMove.from)?.classList.add('last-from');
+    squareEl(lastMove.to)?.classList.add('last-to');
+  }
+
   function highlight(): void {
     clearHighlights();
     if (selected) squareEl(selected)?.classList.add('is-selected');
@@ -308,10 +320,13 @@ export function createGameController(options: {
     state = applyMove(state, move, config).state;
     selected = null;
     legalMoves = [];
+    lastMove = move;
     renderPieces();
+    renderLastMove();
     renderUnlockCounters();
     highlight();
     appendLog(movingPiece, move, captured);
+    options.onMove?.(move);
     if (capturedPiece?.type === 'king') {
       showWinToast('♚ King captured — that kingdom is won!');
     }
@@ -359,7 +374,9 @@ export function createGameController(options: {
       selected = null;
       legalMoves = [];
       list.replaceChildren();
+      lastMove = null;
       renderPieces();
+      renderLastMove();
       renderUnlockCounters();
       highlight();
       scheduleBot();

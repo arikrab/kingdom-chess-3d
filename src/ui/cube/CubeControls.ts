@@ -437,6 +437,11 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
       const placeM = mat3FromEulerCss(-placement.rotateX, placement.rotateY);
       const faceM = mat3Mul(orientation, placeM);
       el.style.setProperty('--piece-billboard', mat3ToCss(mat3Transpose(faceM), 1));
+      // Fade pieces out as their face turns away/edge-on (avoids sprites
+      // floating at the cube edges when a face is nearly perpendicular).
+      const nz = mat3Apply(orientation, CSS_FACE_NORMALS[face]).z;
+      const opacity = Math.max(0, Math.min(1, (nz - 0.02) / 0.3));
+      el.style.setProperty('--piece-opacity', String(opacity));
     }
   }
 

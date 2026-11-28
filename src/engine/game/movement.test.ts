@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createBlankGameState } from './state';
-import { canCrossBoundary, kingdomUnlocked, stepSquare } from './movement';
+import { canCrossBoundary, canEnterTopBottom, kingdomUnlocked, stepSquare } from './movement';
+import type { GameState, Move, Piece } from './types';
 import { DEFAULT_CONFIG } from './config';
 
 describe('stepSquare (belt-restricted cross-face movement)', () => {
@@ -45,5 +46,60 @@ describe('Lock Rule', () => {
     const state = createBlankGameState();
     const open = { ...DEFAULT_CONFIG, lockRuleEnabled: false };
     expect(kingdomUnlocked(state, 'north', open)).toBe(true);
+  });
+});
+
+function stateWithPlies(n: number): GameState {
+  const dummy: Move = {
+    pieceId: 'x',
+    from: { face: 'north', row: 0, col: 0 },
+    to: { face: 'north', row: 1, col: 0 },
+    crossesFace: false,
+  };
+  return { ...createBlankGameState(), moveHistory: Array.from({ length: n }, () => dummy) };
+}
+
+describe('Top/Bottom entry rule', () => {
+  const whiteKnight: Piece = { id: 'wk', type: 'knight', owner: 'white', originKingdomId: 'north' };
+  const blackKnight: Piece = { id: 'bk', type: 'knight', owner: 'black', originKingdomId: 'north' };
+  const whiteRook: Piece = { id: 'wr', type: 'rook', owner: 'white', originKingdomId: 'north' };
+  const blackRook: Piece = { id: 'br', type: 'rook', owner: 'black', originKingdomId: 'north' };
+  const whitePawn: Piece = { id: 'wp', type: 'pawn', owner: 'white', originKingdomId: 'north' };
+
+  it('lets White enter Top but not Bottom', () => {
+    const state = createBlankGameState();
+    expect(canEnterTopBottom(state, whiteRook, { face: 'top', row: 0, col: 0 })).toBe(true);
+    expect(canEnterTopBottom(state, whiteRook, { face: 'bottom', row: 7, col: 0 })).toBe(false);
+  });
+
+  it('lets Black enter Bottom but not Top', () => {
+    const state = createBlankGameState();
+    expect(canEnterTopBottom(state, blackRook, { face: 'bottom', row: 7, col: 0 })).toBe(true);
+    expect(canEnterTopBottom(state, blackRook, { face: 'top', row: 0, col: 0 })).toBe(false);
+  });
+
+  it('never lets pawns enter Top or Bottom', () => {
+    const state = createBlankGameState();
+    expect(canEnterTopBottom(state, whitePawn, { face: 'top', row: 4, col: 0 })).toBe(false);
+    expect(canEnterTopBottom(state, whitePawn, { face: 'bottom', row: 4, col: 0 })).toBe(false);
+  });
+
+  it('lets Knights enter the middle rows straight away', () => {
+    const state = createBlankGameState();
+    for (const row of [3, 4, 5]) {
+      expect(canEnterTopBottom(state, whiteKnight, { face: 'top', row, col: 0 })).toBe(true);
+      expect(canEnterTopBottom(state, blackKnight, { face: 'bottom', row, col: 0 })).toBe(true);
+    }
+  });
+
+  it('keeps Knights off the outer rows until the 20-ply unlock', () => {
+    const early = stateWithPlies(19);
+    for (const row of [0, 1, 6, 7]) {
+      expect(canEnterTopBottom(early, whiteKnight, { face: 'top', row, col: 0 })).toBe(false);
+    }
+    const unlocked = stateWithPlies(20);
+    for (const row of [0, 1, 6, 7]) {
+      expect(canEnterTopBottom(unlocked, whiteKnight, { face: 'top', row, col: 0 })).toBe(true);
+    }
   });
 });

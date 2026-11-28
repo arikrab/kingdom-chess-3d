@@ -44,11 +44,14 @@ export function createDemoGame(): GameState {
     for (let col = 0; col < 8; col += 1) {
       const type = BACK_RANK[col];
       if (type !== undefined) {
-        place(face, 7, col, makePiece(type, 'white', face));
-        place(face, 0, col, makePiece(type, 'black', face));
+        // White's back rank is on the Top edge (rank 8), Black's on the Bottom
+        // edge (rank 1), so each colour enters the Top/Bottom kingdom from its
+        // own starting side.
+        place(face, 0, col, makePiece(type, 'white', face));
+        place(face, 7, col, makePiece(type, 'black', face));
       }
-      place(face, 6, col, makePiece('pawn', 'white', face));
-      place(face, 1, col, makePiece('pawn', 'black', face));
+      place(face, 1, col, makePiece('pawn', 'white', face));
+      place(face, 6, col, makePiece('pawn', 'black', face));
     }
   }
 

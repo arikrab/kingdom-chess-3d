@@ -117,6 +117,7 @@ mode select / cooldown HUD / save-load → Capacitor/Tauri hardening.
 | 12 | `fix(ui): Shift + mouse/drag rotates on Z (board roll)` | tsc + vitest + CDP | [x] |
 | 13 | `feat(ui): double-click on arrows/rotate = 90° (tap stays 15°)` | tsc + vitest + CDP | [x] |
 | 14 | `feat(ui): green edge indicators on dominant face; triple-tap snaps that board flat with the edge at the bottom` | tsc + vitest + CDP | [x] |
+| 15 | `feat(ui): double-tap edges with fast snap; edge indicators moved outward` | tsc + vitest + CDP | [x] |
 
 Post-gate gameplay commits are appended here once Phase 5 begins.
 
@@ -139,6 +140,7 @@ Post-gate gameplay commits are appended here once Phase 5 begins.
 | v0.11 | Shift + mouse / Shift + drag now rolls on the Z axis (front face fixed, top face rotates) instead of X/Y orbit | user: shift+rotation is z rotate |
 | v0.12 | Double-click an arrow/rotate button = 90° whole-face turn (single tap still 15°, drag still a slider) | user: double-click rotates 90° |
 | v0.13 | Green translucent edge indicators on the dominant (most-visible) face; triple-tap an edge snaps that board flat with the tapped edge at the bottom (a1 edge = bottom) | user: triple-tap an edge to view the board from that side |
+| v0.14 | Edge gesture is double-tap (not triple), snaps with a fast 150ms animation; indicators moved OUTSIDE the board edges so they no longer cover the edge squares | user: double-tap + fast animation + outward indicators |
 
 **Design decisions (changelog):**
 - **2D boards on a CSS 3D cube, not WebGL/Three.js** — portability (Capacitor/

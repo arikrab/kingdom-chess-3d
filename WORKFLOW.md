@@ -121,6 +121,7 @@ mode select / cooldown HUD / save-load → Capacitor/Tauri hardening.
 | 16 | `feat(ui): per-tile coordinates on every board (a1..h8, ea1, wa1, ba1, ...)` | tsc + vitest + CDP | [x] |
 | 17 | `docs: conversation log + rule adjustments (N/S/E/W cross, Top/Bottom isolated)` | docs | [x] |
 | 18 | `feat(engine): gameplay foundation (types, config, board, turn, serialize, state) + tests` | tsc + vitest | [x] |
+| 19 | `feat(ui): rank numbers on outer columns only (remove per-tile coords)` | tsc + vitest + CDP | [x] |
 
 Post-gate gameplay commits are appended here once Phase 5 begins.
 
@@ -148,6 +149,7 @@ Post-gate gameplay commits are appended here once Phase 5 begins.
 | v0.16 | Per-tile coordinates rendered on all six boards (North a1..h8; ea1/wa1/sa1/ta1/ba1 for the other faces) | user: add each tile's symbol |
 | v0.17 | Gameplay foundation: GameState/Piece/Kingdom/Move types, config-driven rules (N/S/E/W cross-face, Top/Bottom isolated), board/turn/serialize/state helpers + 12 tests | start game-logic step |
 | v0.18 | Conversation log (15 exchanges) + updated rule-guideline notes | user: log all conversations |
+| v0.19 | Notation cleanup: only rank numbers 8..1 on the outer left/right columns; per-tile letter/number labels removed | user: remove clutter, keep numbers on the outer sides |
 
 **Design decisions (changelog):**
 - **2D boards on a CSS 3D cube, not WebGL/Three.js** — portability (Capacitor/

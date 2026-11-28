@@ -1,0 +1,153 @@
+import {
+  applyMove,
+  generateMoves,
+  isFaceId,
+  squareKey,
+} from '../../engine';
+import type { FaceId, GameConfig, GameState, Move, Piece, PieceType, Square } from '../../engine';
+
+const FILLED: Record<PieceType, string> = {
+  king: '♚',
+  queen: '♛',
+  rook: '♜',
+  bishop: '♝',
+  knight: '♞',
+  pawn: '♟',
+};
+
+const FACE_ABBR: Record<FaceId, string> = {
+  north: 'N',
+  east: 'E',
+  south: 'S',
+  west: 'W',
+  top: 'T',
+  bottom: 'B',
+};
+
+function sameSquare(a: Square, b: Square): boolean {
+  return a.face === b.face && a.row === b.row && a.col === b.col;
+}
+
+function label(square: Square): string {
+  return `${FACE_ABBR[square.face]}${String.fromCharCode(97 + square.col)}${8 - square.row}`;
+}
+
+export interface GameController {
+  readonly element: HTMLElement;
+  onTap(square: Square): void;
+  dispose(): void;
+}
+
+/**
+ * Interactive board layer: renders pieces on the cube, lets the player select
+ * a piece to see its legal moves, applies moves on click, and records a move log.
+ */
+export function createGameController(options: {
+  cube: HTMLElement;
+  config: GameConfig;
+  state: GameState;
+}): GameController {
+  const { cube, config } = options;
+  let state = options.state;
+  let selected: Square | null = null;
+  let legalMoves: Move[] = [];
+
+  const element = document.createElement('div');
+  element.className = 'move-log';
+  const title = document.createElement('div');
+  title.className = 'move-log-title';
+  title.textContent = 'Move log';
+  const list = document.createElement('ol');
+  list.className = 'move-log-list';
+  element.append(title, list);
+
+  function squareEl(square: Square): HTMLElement | null {
+    return cube.querySelector<HTMLElement>(
+      `.face[data-face="${square.face}"] .board-square[data-row="${square.row}"][data-col="${square.col}"]`,
+    );
+  }
+
+  function allSquares(): HTMLElement[] {
+    return Array.from(cube.querySelectorAll<HTMLElement>('.board-square'));
+  }
+
+  function clearHighlights(): void {
+    for (const el of allSquares()) {
+      el.classList.remove('move-target', 'move-capture', 'is-selected');
+    }
+  }
+
+  function renderPieces(): void {
+    for (const el of allSquares()) {
+      const existing = el.querySelector('.piece');
+      if (existing) existing.remove();
+    }
+    for (const [key, piece] of Object.entries(state.board)) {
+      const [faceRaw, rowRaw, colRaw] = key.split(':');
+      if (faceRaw === undefined || rowRaw === undefined || colRaw === undefined) continue;
+      if (!isFaceId(faceRaw)) continue;
+      const el = squareEl({ face: faceRaw, row: Number(rowRaw), col: Number(colRaw) });
+      if (!el) continue;
+      const span = document.createElement('span');
+      span.className = `piece ${piece.owner}`;
+      span.textContent = FILLED[piece.type];
+      el.appendChild(span);
+    }
+  }
+
+  function highlight(): void {
+    clearHighlights();
+    if (selected) squareEl(selected)?.classList.add('is-selected');
+    for (const move of legalMoves) {
+      const el = squareEl(move.to);
+      if (!el) continue;
+      const isCapture = state.board[squareKey(move.to)] !== undefined;
+      el.classList.add(isCapture ? 'move-capture' : 'move-target');
+    }
+  }
+
+  function appendLog(piece: Piece, move: Move, captured: boolean): void {
+    const item = document.createElement('li');
+    item.textContent = `${FILLED[piece.type]} ${label(move.from)}→${label(move.to)}${captured ? ' ×' : ''}`;
+    list.appendChild(item);
+  }
+
+  function onTap(square: Square): void {
+    const move = legalMoves.find((m) => sameSquare(m.to, square));
+    if (move) {
+      const movingPiece = state.board[squareKey(move.from)];
+      if (!movingPiece) return;
+      const captured = state.board[squareKey(move.to)] !== undefined;
+      state = applyMove(state, move, config).state;
+      selected = null;
+      legalMoves = [];
+      renderPieces();
+      highlight();
+      appendLog(movingPiece, move, captured);
+      return;
+    }
+
+    const piece = state.board[squareKey(square)];
+    if (piece && piece.owner === state.activePlayer) {
+      selected = square;
+      legalMoves = generateMoves(state, square, config);
+      highlight();
+      return;
+    }
+
+    selected = null;
+    legalMoves = [];
+    highlight();
+  }
+
+  renderPieces();
+  highlight();
+
+  return {
+    element,
+    onTap,
+    dispose: () => {
+      /* no listeners outside this module */
+    },
+  };
+}

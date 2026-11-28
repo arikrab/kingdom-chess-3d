@@ -1,5 +1,5 @@
 import { FACE_IDS, SNAP_ROTATIONS } from '../../engine';
-import type { FaceId, Vec3 } from '../../engine';
+import type { FaceId, Square, Vec3 } from '../../engine';
 
 /** 3×3 rotation matrix, row-major. */
 type Mat3 = readonly [
@@ -57,6 +57,19 @@ function isFaceId(value: string | undefined): value is FaceId {
 
 function isEdgeKind(value: string | undefined): value is EdgeKind {
   return value === 'top' || value === 'bottom' || value === 'left' || value === 'right';
+}
+
+function squareFromTarget(target: EventTarget | null): Square | null {
+  if (!(target instanceof Element)) return null;
+  const squareEl = target.closest<HTMLElement>('.board-square');
+  const faceEl = squareEl?.closest<HTMLElement>('.face');
+  if (!squareEl || !faceEl) return null;
+  const face = faceEl.dataset.face;
+  const row = squareEl.dataset.row;
+  const col = squareEl.dataset.col;
+  if (face === undefined || row === undefined || col === undefined) return null;
+  if (!isFaceId(face)) return null;
+  return { face, row: Number(row), col: Number(col) };
 }
 
 // ---------------------------------------------------------------------------
@@ -194,6 +207,8 @@ interface SliderSpec {
 export interface CubeControlsOptions {
   cube: HTMLElement;
   scene: HTMLElement;
+  /** Called on a tap (not a drag) on a board square. */
+  onSquareTap?: (square: Square) => void;
 }
 
 export interface CubeControls {
@@ -220,6 +235,9 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
   let lastY = 0;
   let shiftLast: { x: number; y: number } | null = null;
   let activeFace: FaceId | null = null;
+  let downSquare: Square | null = null;
+  let downStartX = 0;
+  let downStartY = 0;
 
   // Face elements let us show the green edge indicators on the dominant face.
   const faceElements = new Map<FaceId, HTMLElement>();
@@ -494,6 +512,9 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
     dragging = true;
     lastX = event.clientX;
     lastY = event.clientY;
+    downSquare = squareFromTarget(event.target);
+    downStartX = event.clientX;
+    downStartY = event.clientY;
     activeFace = null;
     setAutoRotate(false);
     scene.setPointerCapture(event.pointerId);
@@ -545,10 +566,16 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
   function onPointerUp(event: PointerEvent): void {
     if (!dragging) return;
     dragging = false;
+    const moved = Math.hypot(event.clientX - downStartX, event.clientY - downStartY);
+    const tapped = downSquare;
+    downSquare = null;
     if (scene.hasPointerCapture(event.pointerId)) {
       scene.releasePointerCapture(event.pointerId);
     }
     applyOrientation(false);
+    if (tapped && moved < 6) {
+      options.onSquareTap?.(tapped);
+    }
   }
 
   function onWheel(event: WheelEvent): void {

@@ -1,8 +1,11 @@
-import { FACE_IDS } from '../engine';
+import { DEFAULT_CONFIG, FACE_IDS } from '../engine';
 import type { FaceId } from '../engine';
 import { createCubeControls } from './cube/CubeControls';
 import { createCubeScene } from './cube/CubeScene';
+import { createDemoGame } from './game/demo';
+import { createGameController } from './game/GameController';
 import './cube/cube.css';
+import './game/game.css';
 
 const app = document.getElementById('app');
 if (!app) {
@@ -12,7 +15,19 @@ if (!app) {
 const scene = createCubeScene();
 app.appendChild(scene.scene);
 
-const controls = createCubeControls({ cube: scene.cube, scene: scene.scene });
+const game = createGameController({
+  cube: scene.cube,
+  // Lock rule off for the demo so cross-board moves are immediately visible.
+  config: { ...DEFAULT_CONFIG, lockRuleEnabled: false },
+  state: createDemoGame(),
+});
+app.appendChild(game.element);
+
+const controls = createCubeControls({
+  cube: scene.cube,
+  scene: scene.scene,
+  onSquareTap: (square) => game.onTap(square),
+});
 app.appendChild(controls.hud);
 
 function isFaceId(value: string | null): value is FaceId {

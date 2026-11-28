@@ -270,9 +270,10 @@ describe('Top/Bottom entry from the belt', () => {
 });
 
 describe('Knight entry into Top/Bottom', () => {
-  it('lets a Black Knight jump into Top from its own side', () => {
+  it('lets a Black Knight jump into Top once its edge rows are unlocked', () => {
     const from: Square = { face: 'north', row: 0, col: 3 };
     const state = stateWith([[from, piece('kn', 'knight', 'black', 'north')]]);
+    state.kingdoms.top.movesMade = 14;
     const moves = generateMoves(state, from, OPEN);
     expect(moves.some((m) => m.to.face === 'top' && m.to.row === 6 && m.to.col === 4)).toBe(true);
   });
@@ -280,6 +281,17 @@ describe('Knight entry into Top/Bottom', () => {
   it('keeps a White Knight out of Top before the edge unlock', () => {
     const from: Square = { face: 'north', row: 0, col: 3 };
     const state = stateWith([[from, piece('kw', 'knight', 'white', 'north')]]);
+    const moves = generateMoves(state, from, OPEN);
+    expect(moves.some((m) => m.to.face === 'top')).toBe(false);
+  });
+
+  it('forbids the reported Ng8 -> Te1 King grab on turn 2', () => {
+    // Black Knight on ng8, White King on the Top face's e1.
+    const from: Square = { face: 'north', row: 0, col: 6 };
+    const state = stateWith([
+      [from, piece('bn', 'knight', 'black', 'north')],
+      [{ face: 'top', row: 7, col: 4 }, piece('wk', 'king', 'white', 'top')],
+    ]);
     const moves = generateMoves(state, from, OPEN);
     expect(moves.some((m) => m.to.face === 'top')).toBe(false);
   });

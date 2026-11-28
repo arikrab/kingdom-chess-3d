@@ -47,6 +47,11 @@ const sq = (face: FaceId, row: number, col: number): Square => ({ face, row, col
  * Scripted rule demonstrations. Each scenario is loaded onto the cube and its
  * steps are auto-played one every 1.5 s so a rule can be watched by eye.
  */
+const knightEntryState = position([
+  { face: 'north', row: 0, col: 3, type: 'knight', owner: 'black' },
+]);
+knightEntryState.kingdoms.top.movesMade = 14;
+
 export const TEST_SCENARIOS: readonly TestScenario[] = [
   {
     id: 'rook-wrap',
@@ -140,8 +145,8 @@ export const TEST_SCENARIOS: readonly TestScenario[] = [
     id: 'knight-enter-top',
     title: 'Knight jumps into the Top kingdom',
     description:
-      "A Black Knight L-jumps over the edge into the Top kingdom from Black's own side. Selecting a Knight shows its legal jumps (green) and, in red dashes, the Top/Bottom entry squares the rule currently forbids.",
-    state: position([{ face: 'north', row: 0, col: 3, type: 'knight', owner: 'black' }]),
+      "A Black Knight L-jumps over the edge into the Top kingdom once the edge ranks are unlocked. Before the 14-move / 80-ply unlock, Knights may only use the middle ranks, so this jump is forbidden.",
+    state: knightEntryState,
     steps: [{ from: sq('north', 0, 3), to: sq('top', 6, 4) }],
   },
   {

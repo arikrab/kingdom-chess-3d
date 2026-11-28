@@ -61,11 +61,10 @@ export function pliesPlayed(state: GameState): number {
 export function canEnterTopBottom(state: GameState, piece: Piece, to: Square): boolean {
   if (to.face !== 'top' && to.face !== 'bottom') return true;
   if (piece.type === 'pawn') return false;
-  const ownSide = piece.owner === 'white' ? 'bottom' : 'top';
-  // Regular same-side entry is always allowed.
-  if (to.face === ownSide) return true;
   if (piece.type === 'knight') {
-    // Crossing from the opposite side: middle rows first, edges after unlock.
+    // Knights may only use the middle rows until the edge rows unlock; this
+    // applies to both entry sides so an early Knight cannot drop onto an edge
+    // rank (e.g. capturing a King on rank 1 from across the seam).
     if (to.row >= 3 && to.row <= 5) return true;
     const boardMoves = state.kingdoms[to.face]?.movesMade ?? 0;
     return (
@@ -73,5 +72,6 @@ export function canEnterTopBottom(state: GameState, piece: Piece, to: Square): b
       pliesPlayed(state) >= KNIGHT_EDGE_UNLOCK_TOTAL_PLIES
     );
   }
-  return false;
+  const ownSide = piece.owner === 'white' ? 'bottom' : 'top';
+  return to.face === ownSide;
 }

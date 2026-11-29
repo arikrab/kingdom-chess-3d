@@ -6,7 +6,7 @@ import { DEFAULT_CONFIG } from './config';
 import { fromBelt, toBelt } from './belt';
 import { generateMoves } from './movegen';
 import { createBlankGameState } from './state';
-import type { GameState, Piece, PieceType } from './types';
+import type { GameState, Move, Piece, PieceType } from './types';
 
 const OPEN = { ...DEFAULT_CONFIG, lockRuleEnabled: false };
 
@@ -379,5 +379,94 @@ describe('same-colour-side exit from Top/Bottom', () => {
     state.kingdoms.bottom.movesMade = 14;
     const moves = generateMoves(state, from, OPEN);
     expect(moves.some((m) => m.to.face === 'north' && m.to.row === whiteSide.row)).toBe(true);
+  });
+});
+
+describe('Top/Bottom rules (config overrides)', () => {
+  // Earlier unlock: 5 board moves or 10 total plies instead of 14/80.
+  const EARLY = { ...OPEN, knightEdgeUnlockBoardMoves: 5, knightEdgeUnlockTotalPlies: 10 };
+  const dummyMove: Move = {
+    pieceId: 'x',
+    from: { face: 'north', row: 0, col: 0 },
+    to: { face: 'north', row: 1, col: 0 },
+    crossesFace: false,
+  };
+
+  function withPlies(state: GameState, plies: number): GameState {
+    return { ...state, moveHistory: Array.from({ length: plies }, () => dummyMove) };
+  }
+
+  it('lets a Black Knight into the Top edge rows at the overridden board-move threshold', () => {
+    const from: Square = { face: 'north', row: 0, col: 3 };
+    const state = stateWith([[from, piece('kn', 'knight', 'black', 'north')]]);
+    state.kingdoms.top.movesMade = 5;
+    const moves = generateMoves(state, from, EARLY);
+    expect(moves.some((m) => m.to.face === 'top' && m.to.row === 6)).toBe(true);
+    // The default 14-board-move threshold keeps the same position closed.
+    expect(generateMoves(state, from, OPEN).some((m) => m.to.face === 'top')).toBe(false);
+  });
+
+  it('keeps the Knight edge rows closed just below the overridden thresholds', () => {
+    const from: Square = { face: 'north', row: 0, col: 3 };
+    const state = stateWith([[from, piece('kn', 'knight', 'black', 'north')]]);
+    state.kingdoms.top.movesMade = 4;
+    const moves = generateMoves(state, from, EARLY);
+    const outerRows = new Set([0, 1, 6, 7]);
+    expect(moves.some((m) => m.to.face === 'top' && outerRows.has(m.to.row))).toBe(false);
+  });
+
+  it('opens the Knight edge rows at the overridden total-ply threshold', () => {
+    const from: Square = { face: 'north', row: 0, col: 3 };
+    const state = withPlies(
+      stateWith([[from, piece('kn', 'knight', 'black', 'north')]]),
+      10,
+    );
+    expect(
+      generateMoves(state, from, EARLY).some((m) => m.to.face === 'top' && m.to.row === 6),
+    ).toBe(true);
+    // Still closed at 10 plies under the default 80-ply threshold.
+    expect(generateMoves(state, from, OPEN).some((m) => m.to.face === 'top')).toBe(false);
+  });
+
+  it('lets White enter the Black side of Bottom immediately when sameSideEntryUntilUnlock is false', () => {
+    const from: Square = { face: 'north', row: 6, col: 0 };
+    const state = stateWith([[from, piece('rk', 'rook', 'white', 'north')]]);
+    const openSides = { ...OPEN, sameSideEntryUntilUnlock: false };
+    const moves = generateMoves(state, from, openSides);
+    expect(moves.some((m) => m.to.face === 'bottom' && m.to.row === 0 && m.to.col === 0)).toBe(true);
+    // The default same-side rule still blocks the opponent side of Bottom.
+    expect(generateMoves(state, from, OPEN).some((m) => m.to.face === 'bottom')).toBe(false);
+  });
+
+  it('lets a Black King exit Bottom onto the White side when sameSideEntryUntilUnlock is false', () => {
+    const from: Square = { face: 'bottom', row: 0, col: 4 };
+    const state = stateWith([[from, piece('bk', 'king', 'black', 'bottom')]]);
+    const openSides = { ...OPEN, sameSideEntryUntilUnlock: false };
+    const moves = generateMoves(state, from, openSides);
+    expect(moves.some((m) => m.to.face === 'north' && m.to.row === 7)).toBe(true);
+  });
+
+  it('opens the Bottom exit at the overridden board-move threshold', () => {
+    const from: Square = { face: 'bottom', row: 0, col: 4 };
+    const state = stateWith([[from, piece('bk', 'king', 'black', 'bottom')]]);
+    state.kingdoms.bottom.movesMade = 5;
+    const moves = generateMoves(state, from, EARLY);
+    expect(moves.some((m) => m.to.face === 'north' && m.to.row === 7)).toBe(true);
+  });
+
+  it('allows a backward capture before both colours are in when backwardCaptureLock is false', () => {
+    const rookFrom: Square = { face: 'top', row: 0, col: 3 };
+    // top(0,3) UP exits onto south(0,4)
+    const target: Square = { face: 'south', row: 0, col: 4 };
+    const state = stateWith([
+      [rookFrom, piece('wr', 'rook', 'white', 'top')],
+      [target, piece('bp', 'pawn', 'black', 'south')],
+    ]);
+    state.kingdoms.top.movesMade = 14;
+    const noLock = { ...OPEN, backwardCaptureLock: false };
+    const moves = generateMoves(state, rookFrom, noLock);
+    expect(moves.some((m) => m.to.face === 'south' && m.to.row === 0 && m.to.col === 4)).toBe(true);
+    // The default backward-capture lock still forbids it with only White in.
+    expect(generateMoves(state, rookFrom, OPEN).some((m) => m.to.face === 'south')).toBe(false);
   });
 });

@@ -1,7 +1,13 @@
 import { stepCardinal } from '../cube/transitions';
 import type { Direction, FaceId, Square } from '../types';
+import { DEFAULT_CONFIG } from './config';
 import type { GameConfig } from './config';
 import type { GameState, Piece } from './types';
+
+// The unlock thresholds are rule values: they are defined in config.ts and
+// re-exported here so existing importers (the UI unlock badge, tests) keep
+// working unchanged.
+export { KNIGHT_EDGE_UNLOCK_BOARD_MOVES, KNIGHT_EDGE_UNLOCK_TOTAL_PLIES } from './config';
 
 /**
  * One cardinal step. A step may cross a face edge ONLY when both the source and
@@ -34,12 +40,6 @@ export function canCrossBoundary(
   return kingdomUnlocked(state, from, config) && kingdomUnlocked(state, to, config);
 }
 
-/** Moves made in a Top/Bottom kingdom that open its edge rows to Knights. */
-export const KNIGHT_EDGE_UNLOCK_BOARD_MOVES = 14;
-
-/** Total plies after which the edge rows open on both Top and Bottom. */
-export const KNIGHT_EDGE_UNLOCK_TOTAL_PLIES = 80;
-
 /** One ply = one White or Black turn. */
 export function pliesPlayed(state: GameState): number {
   return state.moveHistory.length;
@@ -55,10 +55,17 @@ export function pliesPlayed(state: GameState): number {
  * Knights are the exception in two ways: their regular same-side entry is
  * completely unrestricted, but they may ALSO enter from the other side — where
  * they are limited to the middle rows 3-5 until the edge rows unlock, whichever
- * comes first of KNIGHT_EDGE_UNLOCK_BOARD_MOVES moves in that kingdom or
- * KNIGHT_EDGE_UNLOCK_TOTAL_PLIES total plies.
+ * comes first of `config.knightEdgeUnlockBoardMoves` moves in that kingdom or
+ * `config.knightEdgeUnlockTotalPlies` total plies. While
+ * `config.sameSideEntryUntilUnlock` is true, non-Knights must land on their own
+ * starting rows until that unlock; when it is false any row is allowed at once.
  */
-export function canEnterTopBottom(state: GameState, piece: Piece, to: Square): boolean {
+export function canEnterTopBottom(
+  state: GameState,
+  piece: Piece,
+  to: Square,
+  config: GameConfig = DEFAULT_CONFIG,
+): boolean {
   if (to.face !== 'top' && to.face !== 'bottom') return true;
   if (piece.type === 'pawn') return false;
   if (piece.type === 'knight') {
@@ -68,8 +75,8 @@ export function canEnterTopBottom(state: GameState, piece: Piece, to: Square): b
     if (to.row >= 3 && to.row <= 5) return true;
     const boardMoves = state.kingdoms[to.face]?.movesMade ?? 0;
     return (
-      boardMoves >= KNIGHT_EDGE_UNLOCK_BOARD_MOVES ||
-      pliesPlayed(state) >= KNIGHT_EDGE_UNLOCK_TOTAL_PLIES
+      boardMoves >= config.knightEdgeUnlockBoardMoves ||
+      pliesPlayed(state) >= config.knightEdgeUnlockTotalPlies
     );
   }
   const ownSide = piece.owner === 'white' ? 'bottom' : 'top';
@@ -77,10 +84,11 @@ export function canEnterTopBottom(state: GameState, piece: Piece, to: Square): b
   // Before the Top/Bottom unlock a piece may only enter on its own starting
   // side of that face (Black ranks 7-8 = rows 0-1, White ranks 1-2 = rows 6-7).
   // This stops the opponent from crossing straight onto the far King's edge.
+  if (!config.sameSideEntryUntilUnlock) return true;
   const boardMoves = state.kingdoms[to.face]?.movesMade ?? 0;
   const unlocked =
-    boardMoves >= KNIGHT_EDGE_UNLOCK_BOARD_MOVES ||
-    pliesPlayed(state) >= KNIGHT_EDGE_UNLOCK_TOTAL_PLIES;
+    boardMoves >= config.knightEdgeUnlockBoardMoves ||
+    pliesPlayed(state) >= config.knightEdgeUnlockTotalPlies;
   if (unlocked) return true;
   return piece.owner === 'white' ? to.row >= 6 : to.row <= 1;
 }

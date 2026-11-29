@@ -8,8 +8,6 @@ import { isOnCooldown } from './cooldown';
 import {
   canCrossBoundary,
   canEnterTopBottom,
-  KNIGHT_EDGE_UNLOCK_BOARD_MOVES,
-  KNIGHT_EDGE_UNLOCK_TOTAL_PLIES,
   pliesPlayed,
 } from './movement';
 import { otherPlayer } from './turn';
@@ -213,7 +211,12 @@ function bothColorsOnTopBottom(state: GameState): boolean {
  * 8x8 boards: pieces slide/jump inside the face, and a cardinal move that leaves
  * an edge steps onto the adjacent belt face.
  */
-function generateTopBottomMoves(state: GameState, piece: Piece, from: Square): Move[] {
+function generateTopBottomMoves(
+  state: GameState,
+  piece: Piece,
+  from: Square,
+  config: GameConfig,
+): Move[] {
   const moves: Move[] = [];
   const add = (to: Square): void => {
     moves.push({ pieceId: piece.id, from, to, crossesFace: from.face !== to.face });
@@ -302,12 +305,16 @@ function generateTopBottomMoves(state: GameState, piece: Piece, from: Square): M
       const res = stepCardinal(last.face, last.row, last.col, dir).square;
       if (res.face !== from.face && !own(res)) {
         const target = getPiece(state.board, res);
-        // No capturing backwards out of Top/Bottom until both colours are in.
-        if (target === undefined || bothColorsOnTopBottom(state)) {
+        // No capturing backwards out of Top/Bottom until both colours are in,
+        // unless the config disables that lock.
+        const backwardLocked = config.backwardCaptureLock && !bothColorsOnTopBottom(state);
+        if (target === undefined || !backwardLocked) {
           const srcUnlocked =
-            (state.kingdoms[from.face]?.movesMade ?? 0) >= KNIGHT_EDGE_UNLOCK_BOARD_MOVES ||
-            pliesPlayed(state) >= KNIGHT_EDGE_UNLOCK_TOTAL_PLIES;
-          const sameSide = piece.owner === 'white' ? res.row >= 6 : res.row <= 1;
+            (state.kingdoms[from.face]?.movesMade ?? 0) >= config.knightEdgeUnlockBoardMoves ||
+            pliesPlayed(state) >= config.knightEdgeUnlockTotalPlies;
+          const sameSide =
+            !config.sameSideEntryUntilUnlock ||
+            (piece.owner === 'white' ? res.row >= 6 : res.row <= 1);
           if (srcUnlocked || sameSide) add(res);
         }
       }
@@ -339,6 +346,7 @@ function addTopBottomEntryMoves(
   state: GameState,
   piece: Piece,
   from: Square,
+  config: GameConfig,
 ): void {
   if (piece.type !== 'rook' && piece.type !== 'queen' && piece.type !== 'king') return;
   const oneStep = piece.type === 'king';
@@ -350,7 +358,7 @@ function addTopBottomEntryMoves(
       const next = res.square;
       const target = getPiece(state.board, next);
       if (next.face === 'top' || next.face === 'bottom') {
-        if (!canEnterTopBottom(state, piece, next)) break;
+        if (!canEnterTopBottom(state, piece, next, config)) break;
         if (target && target.owner === piece.owner) break;
         moves.push({ pieceId: piece.id, from, to: next, crossesFace: true });
         if (target) break;
@@ -390,7 +398,7 @@ export function generateMoves(
   if (!piece) return [];
   if (!options.ignoreCooldown && isOnCooldown(state, piece.id)) return [];
   if (from.face === 'top' || from.face === 'bottom') {
-    return generateTopBottomMoves(state, piece, from);
+    return generateTopBottomMoves(state, piece, from, config);
   }
   const belt = toBelt(from);
   if (belt === null) return [];
@@ -408,10 +416,10 @@ export function generateMoves(
       if (canOccupy(state, piece, from, to, config)) push(to);
     }
     // Jump entries onto the Top/Bottom kingdoms: own side is free, the opposite
-    // side is gated by canEnterTopBottom (14 board moves / 80 total plies).
+    // side is gated by canEnterTopBottom (config knightEdgeUnlock* thresholds).
     for (const landing of knightCubeJumps(from)) {
       if (landing.face !== 'top' && landing.face !== 'bottom') continue;
-      if (!canEnterTopBottom(state, piece, landing)) continue;
+      if (!canEnterTopBottom(state, piece, landing, config)) continue;
       const target = getPiece(state.board, landing);
       if (target && target.owner === piece.owner) continue;
       push(landing);
@@ -501,6 +509,6 @@ export function generateMoves(
       steps += 1;
     }
   }
-  addTopBottomEntryMoves(moves, state, piece, from);
+  addTopBottomEntryMoves(moves, state, piece, from, config);
   return moves;
 }

@@ -2,6 +2,20 @@ import type { FaceId } from '../types';
 import type { TieBreakerMode } from './types';
 
 /**
+ * Moves made in a Top/Bottom kingdom that open its edge rows: once a kingdom
+ * has this many moves, its edge ranks may be entered/exited by either side.
+ * Kept as an exported constant because the UI unlock badge displays it.
+ */
+export const KNIGHT_EDGE_UNLOCK_BOARD_MOVES = 14;
+
+/**
+ * Total plies after which the Top/Bottom edge rows open on both faces,
+ * regardless of how many moves each kingdom has seen. Kept as an exported
+ * constant because the UI unlock badge displays it.
+ */
+export const KNIGHT_EDGE_UNLOCK_TOTAL_PLIES = 80;
+
+/**
  * Rule configuration. Every gameplay rule that has been flagged as "keep
  * configurable" lives here. The engine reads this; nothing is hard-coded.
  */
@@ -22,6 +36,25 @@ export interface GameConfig {
   readonly interKingdomFaces: readonly FaceId[];
   /** Self-contained kingdoms: no cross-face movement (separate mini-game). */
   readonly isolatedFaces: readonly FaceId[];
+  /**
+   * Top/Bottom edge-row unlock: number of moves made in that kingdom after which
+   * its edge rows (Black rows 0-1, White rows 6-7) open to either colour.
+   */
+  readonly knightEdgeUnlockBoardMoves: number;
+  /** Total plies after which both Top and Bottom edge rows open (whichever first). */
+  readonly knightEdgeUnlockTotalPlies: number;
+  /**
+   * When true, entry into and exit out of Top/Bottom must land on the mover's
+   * own starting rows (Black rows 0-1, White rows 6-7) until the edge unlock;
+   * when false, any row is allowed immediately.
+   */
+  readonly sameSideEntryUntilUnlock: boolean;
+  /**
+   * When true, pieces on Top/Bottom may not capture backwards onto the belt
+   * until both colours have at least one piece on Top/Bottom; when false the
+   * backward capture is allowed immediately.
+   */
+  readonly backwardCaptureLock: boolean;
 }
 
 export const DEFAULT_CONFIG: GameConfig = {
@@ -35,6 +68,10 @@ export const DEFAULT_CONFIG: GameConfig = {
   // Top/Bottom play separately until their rules are defined.
   interKingdomFaces: ['north', 'south', 'east', 'west'],
   isolatedFaces: ['top', 'bottom'],
+  knightEdgeUnlockBoardMoves: KNIGHT_EDGE_UNLOCK_BOARD_MOVES,
+  knightEdgeUnlockTotalPlies: KNIGHT_EDGE_UNLOCK_TOTAL_PLIES,
+  sameSideEntryUntilUnlock: true,
+  backwardCaptureLock: true,
 };
 
 /** Whether pieces on `face` may move across its edges into another kingdom. */

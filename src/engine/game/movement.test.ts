@@ -128,3 +128,64 @@ describe('Top/Bottom entry rule', () => {
     }
   });
 });
+
+describe('Top/Bottom entry rule (config overrides)', () => {
+  const whiteKnight: Piece = { id: 'wk', type: 'knight', owner: 'white', originKingdomId: 'north' };
+  const whiteRook: Piece = { id: 'wr', type: 'rook', owner: 'white', originKingdomId: 'north' };
+  const blackRook: Piece = { id: 'br', type: 'rook', owner: 'black', originKingdomId: 'north' };
+  const EARLY_UNLOCK = {
+    ...DEFAULT_CONFIG,
+    knightEdgeUnlockBoardMoves: 5,
+    knightEdgeUnlockTotalPlies: 10,
+  };
+
+  it('opens the Knight edge rows earlier with overridden unlock thresholds', () => {
+    const state = createBlankGameState();
+    state.kingdoms.top.movesMade = 5;
+    for (const row of [0, 1, 6, 7]) {
+      expect(
+        canEnterTopBottom(state, whiteKnight, { face: 'top', row, col: 0 }, EARLY_UNLOCK),
+      ).toBe(true);
+      // The default 14/80 thresholds still keep the same position closed.
+      expect(canEnterTopBottom(state, whiteKnight, { face: 'top', row, col: 0 })).toBe(false);
+    }
+  });
+
+  it('opens the Knight edge rows at the overridden total-ply threshold, not before', () => {
+    const early = stateWithPlies(9);
+    expect(
+      canEnterTopBottom(early, whiteKnight, { face: 'top', row: 0, col: 0 }, EARLY_UNLOCK),
+    ).toBe(false);
+    const unlocked = stateWithPlies(10);
+    expect(
+      canEnterTopBottom(unlocked, whiteKnight, { face: 'top', row: 0, col: 0 }, EARLY_UNLOCK),
+    ).toBe(true);
+  });
+
+  it('allows any row immediately when sameSideEntryUntilUnlock is false', () => {
+    const openSides = { ...DEFAULT_CONFIG, sameSideEntryUntilUnlock: false };
+    const state = createBlankGameState();
+    // White may enter the opponent (Black) side of its Bottom face at once…
+    expect(canEnterTopBottom(state, whiteRook, { face: 'bottom', row: 0, col: 0 }, openSides)).toBe(
+      true,
+    );
+    // …whereas the default same-side rule still forbids it.
+    expect(canEnterTopBottom(state, whiteRook, { face: 'bottom', row: 0, col: 0 })).toBe(false);
+    // The face itself is still side-owned: White never enters Top.
+    expect(canEnterTopBottom(state, whiteRook, { face: 'top', row: 0, col: 0 }, openSides)).toBe(
+      false,
+    );
+  });
+
+  it('allows the opponent side for Black too when sameSideEntryUntilUnlock is false', () => {
+    const openSides = { ...DEFAULT_CONFIG, sameSideEntryUntilUnlock: false };
+    const state = createBlankGameState();
+    expect(canEnterTopBottom(state, blackRook, { face: 'top', row: 7, col: 0 }, openSides)).toBe(
+      true,
+    );
+    expect(canEnterTopBottom(state, blackRook, { face: 'top', row: 7, col: 0 })).toBe(false);
+    expect(canEnterTopBottom(state, blackRook, { face: 'bottom', row: 7, col: 0 }, openSides)).toBe(
+      false,
+    );
+  });
+});

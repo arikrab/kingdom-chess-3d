@@ -41,3 +41,4 @@ export { resolveAfterMove } from './win';
 export { describeMove, squareLabel } from './notation';
 export { isLegalMove, PROMOTION_CHOICES, validateMove } from './validate';
 export type { MoveValidation } from './validate';
+export { agreeDraw, resign } from './result';

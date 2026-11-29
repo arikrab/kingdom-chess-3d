@@ -1,4 +1,5 @@
 import {
+  agreeDraw,
   applyMove,
   canEnterTopBottom,
   chooseBotMove,
@@ -10,6 +11,7 @@ import {
   isFaceId,
   knightCubeJumps,
   pliesPlayed,
+  resign,
   squareKey,
 } from '../../engine';
 import type { BotDifficulty, FaceId, GameConfig, GameState, Move, PieceType, PlayerColor, Square } from '../../engine';
@@ -85,6 +87,8 @@ export function createGameController(options: {
   let config = options.config;
   let state = options.state;
   let lastMove: Move | null = null;
+  /** How the current game ended, when it was not a King capture (resign/draw). */
+  let resultReason: 'resignation' | 'draw' | null = null;
   let bot: { color: PlayerColor; difficulty: BotDifficulty } | null = options.bot ?? null;
   let botThinking = false;
   let botTimer: number | undefined;
@@ -111,7 +115,22 @@ export function createGameController(options: {
   undoBtn.textContent = '↶ Undo';
   undoBtn.addEventListener('click', () => undo());
   logHead.append(title, undoBtn);
-  element.append(logHead, turnBadge, list);
+  const gameActions = document.createElement('div');
+  gameActions.className = 'game-actions';
+  const drawBtn = document.createElement('button');
+  drawBtn.type = 'button';
+  drawBtn.className = 'action-btn';
+  drawBtn.textContent = '½ Draw';
+  drawBtn.title = 'Both players agree to a draw (2-player games only)';
+  drawBtn.addEventListener('click', () => agreeDrawNow());
+  const resignBtn = document.createElement('button');
+  resignBtn.type = 'button';
+  resignBtn.className = 'action-btn action-btn-danger';
+  resignBtn.textContent = '⚑ Resign';
+  resignBtn.title = 'Resign the game';
+  resignBtn.addEventListener('click', () => resignNow());
+  gameActions.append(drawBtn, resignBtn);
+  element.append(logHead, turnBadge, gameActions, list);
 
   const promotionBar = document.createElement('div');
   promotionBar.className = 'promotion-bar';
@@ -142,6 +161,41 @@ export function createGameController(options: {
     return FACE_IDS.filter((face) => state.kingdoms[face]?.winner === color).length;
   }
 
+  function renderActions(): void {
+    // The bot never agrees to a draw, so Draw is a 2-player-only action.
+    drawBtn.hidden = bot !== null;
+  }
+
+  function finishWithResult(): void {
+    cancelBot();
+    selected = null;
+    legalMoves = [];
+    promotionBar.hidden = true;
+    renderPieces();
+    renderKingdomOwners();
+    renderUnlockCounters();
+    renderKingdomCooldowns();
+    highlight();
+    renderTurn();
+    renderGameOver(false);
+    renderUndo();
+  }
+
+  function agreeDrawNow(): void {
+    if (bot !== null || state.status !== 'PLAYING') return;
+    resultReason = 'draw';
+    state = agreeDraw(state);
+    finishWithResult();
+  }
+
+  function resignNow(): void {
+    if (state.status !== 'PLAYING') return;
+    const resigner = bot !== null ? (bot.color === 'white' ? 'black' : 'white') : state.activePlayer;
+    resultReason = 'resignation';
+    state = resign(state, resigner);
+    finishWithResult();
+  }
+
   function renderGameOver(noMoves: boolean): void {
     if (!isGameOver() && !noMoves) {
       gameOverEl.hidden = true;
@@ -154,14 +208,17 @@ export function createGameController(options: {
     heading.className = 'game-over-title';
     const sub = document.createElement('div');
     sub.className = 'game-over-sub';
+    const score = `Kingdoms ${kingdomScore('white')}–${kingdomScore('black')}`;
     if (state.status === 'WON' && state.winner) {
       heading.textContent = `${state.winner === 'white' ? 'White' : 'Black'} wins`;
-      sub.textContent = `Kingdoms ${kingdomScore('white')}–${kingdomScore('black')}`;
+      sub.textContent = resultReason === 'resignation' ? `Resignation · ${score}` : score;
     } else if (state.isDraw || state.status === 'DRAW' || noMoves) {
       heading.textContent = 'Draw';
       sub.textContent = noMoves
         ? 'No legal moves left.'
-        : `Kingdoms ${kingdomScore('white')}–${kingdomScore('black')}`;
+        : resultReason === 'draw'
+          ? `Agreed draw · ${score}`
+          : score;
     } else {
       heading.textContent = 'Game over';
       sub.textContent = `Kingdoms ${kingdomScore('white')}–${kingdomScore('black')}`;
@@ -509,6 +566,7 @@ export function createGameController(options: {
       return;
     }
     state = snapshot;
+    resultReason = null;
     undoStack.length = index;
     selected = null;
     legalMoves = [];
@@ -531,6 +589,7 @@ export function createGameController(options: {
     const movingPiece = state.board[squareKey(move.from)];
     if (!movingPiece) return;
     const capturedPiece = state.board[squareKey(move.to)];
+    resultReason = null;
     undoStack.push(state);
     state = applyMove(state, move, config).state;
     selected = null;
@@ -603,6 +662,7 @@ export function createGameController(options: {
   renderTurn();
   renderGameOver(false);
   renderUndo();
+  renderActions();
   scheduleBot();
 
   return {
@@ -615,6 +675,7 @@ export function createGameController(options: {
       selected = null;
       legalMoves = [];
       undoStack.length = 0;
+      resultReason = null;
       lastMove = null;
       gameOverEl.hidden = true;
       rebuildLog();
@@ -626,6 +687,7 @@ export function createGameController(options: {
     renderKingdomCooldowns();
       highlight();
       renderUndo();
+      renderActions();
       scheduleBot();
     },
     playMove: (move: Move) => applyAndRender(move),
@@ -634,8 +696,10 @@ export function createGameController(options: {
       bot = mode.bot;
       testMode = false;
       undoStack.length = 0;
+      resultReason = null;
       renderTurn();
       renderUndo();
+      renderActions();
       scheduleBot();
     },
     setTestMode: (enabled: boolean) => {

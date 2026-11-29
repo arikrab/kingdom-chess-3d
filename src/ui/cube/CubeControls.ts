@@ -1,4 +1,12 @@
 import { FACE_IDS, SNAP_ROTATIONS, stepCardinal } from '../../engine';
+import {
+  bindingMap,
+  comboFromEvent,
+  describeCombo,
+  loadPreferences,
+  supportsOptionsUi,
+} from '../preferences';
+import type { Preferences } from '../preferences';
 import type { Direction, FaceId, Square, Vec3 } from '../../engine';
 
 /** 3×3 rotation matrix, row-major. */
@@ -44,10 +52,6 @@ const CSS_FACE_NORMALS = {
   top: { x: 0, y: -1, z: 0 },
   bottom: { x: 0, y: 1, z: 0 },
 } as const satisfies Record<FaceId, Vec3>;
-
-const KEY_TO_FACE: Record<string, FaceId> = Object.fromEntries(
-  FACE_IDS.map((face, index) => [String(index + 1), face] as const),
-);
 
 type EdgeKind = 'top' | 'bottom' | 'left' | 'right';
 
@@ -313,6 +317,8 @@ interface SliderSpec {
 }
 
 export interface CubeControlsOptions {
+  /** Desktop options entry (hidden on touch/narrow screens). */
+  onOpenOptions?: () => void;
   cube: HTMLElement;
   scene: HTMLElement;
   /** Called on a tap (not a drag) on a board square. */
@@ -326,6 +332,8 @@ export interface CubeControls {
   resetView(): void;
   /** When true, snapped boards are rotated 180° (Black's perspective). */
   setFlip(flip: boolean): void;
+  /** Apply the options screen's preferences (keys, sizes, button order). */
+  applyPreferences(preferences: Preferences): void;
   /** Highlight the HUD plane button + face where the last move was played. */
   highlightPlane(face: FaceId | null): void;
   dispose(): void;
@@ -340,6 +348,8 @@ export interface CubeControls {
 export function createCubeControls(options: CubeControlsOptions): CubeControls {
   const { cube, scene } = options;
   let orientation: Mat3 = HOME_ORIENTATION;
+  let preferences = loadPreferences();
+  let keyMap = bindingMap(preferences);
   let zoom = 1;
   let autoRotate = false;
   let flipped = false;
@@ -444,6 +454,18 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
 
   controls.append(faceRow, toggleRow, hint);
   hud.append(brand, status, dpad, controls, cornerNav);
+
+  // Options / key-binding gear (desktop only; phones get a simplified UI later).
+  if (options.onOpenOptions && supportsOptionsUi()) {
+    const gear = document.createElement('button');
+    gear.type = 'button';
+    gear.className = 'btn hud-gear';
+    gear.textContent = '⚙';
+    gear.title = 'Options — key bindings, indicator sizes, button order';
+    gear.setAttribute('aria-label', gear.title);
+    gear.addEventListener('click', () => options.onOpenOptions?.());
+    hud.appendChild(gear);
+  }
 
   // ---- transformed overlay layout (corner-view buttons) ----
   function parseMatrix3d(value: string): readonly number[] | null {
@@ -560,6 +582,49 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
       if (performance.now() < until) requestAnimationFrame(step);
     };
     requestAnimationFrame(step);
+  }
+
+  function runAction(action: string): void {
+    if (action === 'home') {
+      showHome();
+      return;
+    }
+    if (action.startsWith('face:')) {
+      const face = action.slice('face:'.length);
+      if (isFaceId(face)) snapTo(face);
+      return;
+    }
+    if (action.startsWith('corner:')) {
+      setCornerViewByIndex(Number(action.slice('corner:'.length)));
+    }
+  }
+
+  function updateHint(): void {
+    const faceKeys = FACE_IDS.map((face) => describeCombo(preferences.bindings[`face:${face}`] ?? '—')).join('/');
+    const cornerKeys = [
+      preferences.bindings['corner:0'],
+      preferences.bindings['corner:1'],
+      preferences.bindings['corner:2'],
+      preferences.bindings['corner:3'],
+    ]
+      .map((combo) => describeCombo(combo ?? ''))
+      .join('/');
+    hint.textContent = `Drag to rotate · Shift+drag = Z roll · ${faceKeys} = faces · ${cornerKeys} (+Shift) = corner views · tap a green edge arrow to switch kingdoms`;
+  }
+
+  /** Apply options: key bindings, indicator sizes and plane-button order. */
+  function applyPreferences(next: Preferences): void {
+    preferences = next;
+    keyMap = bindingMap(next);
+    scene.style.setProperty('--arrow-scale', String(next.arrowScale));
+    hud.style.setProperty('--corner-scale', String(next.cornerScale));
+    const ordered = next.planeOrder
+      .map((face) => faceButtons.get(face))
+      .filter((btn): btn is HTMLButtonElement => btn !== undefined);
+    for (const btn of ordered) faceRow.appendChild(btn);
+    faceRow.appendChild(homeButton);
+    updateHint();
+    layoutCornerButtons();
   }
 
   // ---- transform ----
@@ -874,19 +939,23 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
     ) {
       return;
     }
+    // Do not drive the cube while a menu / options overlay is open.
+    const menuRoot = document.querySelector<HTMLElement>('.menu');
+    if (menuRoot !== null && !menuRoot.hidden) return;
     const hotkey = CORNER_HOTKEYS[`${event.shiftKey ? 'shift+' : ''}${event.key.toLowerCase()}`];
     if (hotkey !== undefined) {
       setCornerViewByIndex(hotkey);
       event.preventDefault();
       return;
     }
-    const face = KEY_TO_FACE[event.key];
-    if (face) {
-      snapTo(face);
+    const combo = comboFromEvent(event);
+    const action = combo === null ? undefined : keyMap[combo];
+    if (action !== undefined) {
+      runAction(action);
       event.preventDefault();
       return;
     }
-    if (event.key === '0' || event.key === 'Escape') {
+    if (event.key === 'Escape') {
       showHome();
       event.preventDefault();
       return;
@@ -936,12 +1005,14 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
   }
 
   applyOrientation(false);
+  applyPreferences(preferences);
 
   return {
     hud,
     snapTo,
     resetView: showHome,
     setFlip,
+    applyPreferences,
     highlightPlane,
     dispose: () => {
       setAutoRotate(false);

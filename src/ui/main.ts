@@ -9,6 +9,7 @@ import type { GameController } from './game/GameController';
 import { TEST_SCENARIOS } from './game/testScenarios';
 import { createMenu } from './menu';
 import { buildConfig, loadSettings, saveSettings } from './settings';
+import { loadPreferences } from './preferences';
 import type { MenuHandle } from './menu';
 import './cube/cube.css';
 import './game/game.css';
@@ -23,6 +24,7 @@ const scene = createCubeScene();
 app.appendChild(scene.scene);
 
 const initialSettings = loadSettings();
+const initialPreferences = loadPreferences();
 const config = buildConfig(initialSettings);
 let controls: CubeControls | undefined;
 let gameRef: GameController | undefined;
@@ -43,6 +45,7 @@ controls = createCubeControls({
   cube: scene.cube,
   scene: scene.scene,
   onSquareTap: (square) => game.onTap(square),
+  onOpenOptions: () => menu?.showOptions(),
 });
 app.appendChild(controls.hud);
 
@@ -57,6 +60,10 @@ menu = createMenu({
   applySettings: (next) => {
     saveSettings(next);
     game.setConfig(buildConfig(next));
+  },
+  initialPreferences,
+  applyPreferences: (next) => {
+    controls?.applyPreferences(next);
   },
 });
 app.appendChild(menu.element);

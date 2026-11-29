@@ -1,10 +1,20 @@
-import { generateMoves } from '../engine';
+import { FACE_IDS, generateMoves } from '../engine';
 import type { BotDifficulty, FaceId, GameConfig } from '../engine';
 import type { GameController } from './game/GameController';
 import { TEST_SCENARIOS } from './game/testScenarios';
 import type { TestScenario } from './game/testScenarios';
 import { buildConfig, sanitizeSettings } from './settings';
 import type { GameSettings } from './settings';
+import {
+  ACTION_LABELS,
+  CORNER_ACTIONS,
+  DEFAULT_PREFERENCES,
+  comboFromEvent,
+  describeCombo,
+  savePreferences,
+  supportsOptionsUi,
+} from './preferences';
+import type { Preferences } from './preferences';
 
 const STEP_MS = 1500;
 
@@ -23,6 +33,8 @@ export interface MenuHandle {
   readonly element: HTMLElement;
   show(): void;
   hide(): void;
+  /** Open the Options screen (key bindings, indicator sizes, button order). */
+  showOptions(): void;
 }
 
 /**
@@ -41,6 +53,8 @@ export function createMenu(options: {
   newGame: () => void;
   initialSettings: GameSettings;
   applySettings: (settings: GameSettings) => void;
+  initialPreferences: Preferences;
+  applyPreferences: (preferences: Preferences) => void;
 }): MenuHandle {
   const { game, config, snapTo, resetView, setFlip, newGame } = options;
   let activeConfig: GameConfig = config;
@@ -60,9 +74,12 @@ export function createMenu(options: {
   const botBtn = el('button', 'menu-btn', '🤖  Play vs Bot');
   const testBtn = el('button', 'menu-btn', '🧪  Test the rules');
   const settingsBtn = el('button', 'menu-btn', '⚙  Rules & settings');
+  const optionsBtn = el('button', 'menu-btn', '🎛  Options & keys');
   const multiBtn = el('button', 'menu-btn', '🌐  Multiplayer (soon)');
   multiBtn.disabled = true;
-  actions.append(twoPlayerBtn, botBtn, testBtn, settingsBtn, multiBtn);
+  actions.append(twoPlayerBtn, botBtn, testBtn, settingsBtn);
+  if (supportsOptionsUi()) actions.append(optionsBtn);
+  actions.append(multiBtn);
   start.append(
     actions,
     el('div', 'menu-hint', 'Hot-seat: both players share this computer. Rule tests auto-play one move every 1.5s — stop any time.'),
@@ -161,7 +178,25 @@ export function createMenu(options: {
   const settingsSave = el('button', 'menu-btn menu-btn-primary menu-btn-small', 'Save settings');
   settingsScreen.append(settingsHead, settingsBody, settingsNote, settingsSave);
 
-  root.append(start, tests, bots, colors, settingsScreen);
+  // Options screen (desktop only): key bindings, indicator sizes, button order.
+  const optionsScreen = el('div', 'menu-screen menu-options');
+  const optionsHead = el('div', 'menu-tests-head');
+  const optionsBack = el('button', 'menu-back', '← Back');
+  const optionsTitle = el('div', 'menu-tests-title', 'Options');
+  optionsHead.append(optionsBack, optionsTitle);
+  const optionsBody = el('div', 'menu-options-body');
+  const optionsFoot = el('div', 'menu-options-foot');
+  const optionsSave = el('button', 'menu-btn menu-btn-primary menu-btn-small', 'Save & apply');
+  const optionsReset = el('button', 'menu-btn menu-btn-small', 'Reset to defaults');
+  optionsFoot.append(optionsSave, optionsReset);
+  const optionsNote = el(
+    'div',
+    'menu-hint',
+    'Rebind keys (click Set, then press a key), resize the green indicators and reorder the plane buttons. Saved on this device. Desktop only — phones get a simplified UI later.',
+  );
+  optionsScreen.append(optionsHead, optionsBody, optionsNote, optionsFoot);
+
+  root.append(start, tests, bots, colors, settingsScreen, optionsScreen);
 
   // Running-a-test panel (fixed at the bottom so the board stays visible)
   const panel = el('div', 'test-panel');
@@ -185,7 +220,190 @@ export function createMenu(options: {
     }
   }
 
-  function renderSettingsForm(): void {
+  // ---- Options (desktop): key bindings, indicator sizes, plane-button order ----
+  const clonePreferences = (prefs: Preferences): Preferences => ({
+    bindings: { ...prefs.bindings },
+    arrowScale: prefs.arrowScale,
+    cornerScale: prefs.cornerScale,
+    planeOrder: [...prefs.planeOrder],
+  });
+  let savedPreferences = clonePreferences(options.initialPreferences);
+  let draftPreferences = clonePreferences(options.initialPreferences);
+  let capturingAction: string | null = null;
+  let captureHandler: ((event: KeyboardEvent) => void) | null = null;
+
+  function applyDraft(): void {
+    options.applyPreferences(clonePreferences(draftPreferences));
+  }
+
+  function stopCapture(): void {
+    if (captureHandler) document.removeEventListener('keydown', captureHandler, true);
+    captureHandler = null;
+    capturingAction = null;
+  }
+
+  function startCapture(action: string): void {
+    stopCapture();
+    capturingAction = action;
+    captureHandler = (event: KeyboardEvent) => {
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.key === 'Escape') {
+        stopCapture();
+        renderOptions();
+        return;
+      }
+      const combo = comboFromEvent(event);
+      if (combo === null) return;
+      const previous = draftPreferences.bindings[action] ?? '';
+      for (const [other, otherCombo] of Object.entries(draftPreferences.bindings)) {
+        if (other !== action && otherCombo === combo) draftPreferences.bindings[other] = previous;
+      }
+      draftPreferences.bindings[action] = combo;
+      stopCapture();
+      applyDraft();
+      renderOptions();
+    };
+    document.addEventListener('keydown', captureHandler, true);
+    renderOptions();
+  }
+
+  function renderOptions(): void {
+    optionsBody.replaceChildren();
+    const section = (title: string): HTMLElement => el('div', 'menu-options-section', title);
+
+    optionsBody.append(section('Key bindings'));
+    const actions: string[] = [
+      ...CORNER_ACTIONS,
+      ...FACE_IDS.map((face) => `face:${face}`),
+      'home',
+    ];
+    for (const action of actions) {
+      const row = el('div', 'menu-bind-row');
+      row.append(el('div', 'menu-bind-label', ACTION_LABELS[action] ?? action));
+      const chip = el(
+        'span',
+        'menu-bind-key',
+        capturingAction === action ? 'Press a key…' : describeCombo(draftPreferences.bindings[action] ?? ''),
+      );
+      if (capturingAction === action) chip.classList.add('is-capturing');
+      const setBtn = el(
+        'button',
+        'menu-btn menu-btn-small',
+        capturingAction === action ? 'Cancel' : 'Set',
+      );
+      setBtn.addEventListener('click', () => {
+        if (capturingAction === action) {
+          stopCapture();
+          renderOptions();
+        } else {
+          startCapture(action);
+        }
+      });
+      row.append(chip, setBtn);
+      optionsBody.append(row);
+    }
+
+    optionsBody.append(section('Indicator sizes'));
+    const sizeRow = (
+      label: string,
+      value: number,
+      min: number,
+      max: number,
+      onChange: (value: number) => void,
+    ): void => {
+      const row = el('div', 'menu-bind-row');
+      row.append(el('div', 'menu-bind-label', label));
+      const wrap = el('div', 'menu-size');
+      const input = document.createElement('input');
+      input.type = 'range';
+      input.min = String(min);
+      input.max = String(max);
+      input.step = '0.05';
+      input.value = String(value);
+      input.className = 'menu-range';
+      const out = el('span', 'menu-bind-key', `${Math.round(value * 100)}%`);
+      input.addEventListener('input', () => {
+        onChange(Number(input.value));
+        out.textContent = `${Math.round(Number(input.value) * 100)}%`;
+        applyDraft();
+      });
+      wrap.append(input, out);
+      row.append(wrap);
+      optionsBody.append(row);
+    };
+    sizeRow('Green edge arrows', draftPreferences.arrowScale, 0.6, 1.6, (value) => {
+      draftPreferences.arrowScale = value;
+    });
+    sizeRow('Corner view buttons', draftPreferences.cornerScale, 0.7, 1.5, (value) => {
+      draftPreferences.cornerScale = value;
+    });
+
+    optionsBody.append(section('Plane button order'));
+    const movePlane = (from: number, to: number): void => {
+      if (to < 0 || to >= draftPreferences.planeOrder.length) return;
+      const order = draftPreferences.planeOrder;
+      const a = order[from];
+      const b = order[to];
+      if (a === undefined || b === undefined) return;
+      order[from] = b;
+      order[to] = a;
+      applyDraft();
+      renderOptions();
+    };
+    draftPreferences.planeOrder.forEach((face, index) => {
+      const row = el('div', 'menu-bind-row');
+      row.append(
+        el('div', 'menu-bind-label', `${index + 1}. ${face[0]?.toUpperCase() ?? ''}${face.slice(1)}`),
+      );
+      const up = el('button', 'menu-btn menu-btn-small', '↑');
+      up.title = 'Move earlier';
+      up.addEventListener('click', () => movePlane(index, index - 1));
+      const down = el('button', 'menu-btn menu-btn-small', '↓');
+      down.title = 'Move later';
+      down.addEventListener('click', () => movePlane(index, index + 1));
+      row.append(up, down);
+      optionsBody.append(row);
+    });
+  }
+
+  function showOptions(): void {
+    stopTimer();
+    stopCapture();
+    panel.hidden = true;
+    start.hidden = true;
+    tests.hidden = true;
+    bots.hidden = true;
+    colors.hidden = true;
+    settingsScreen.hidden = true;
+    optionsScreen.hidden = false;
+    root.hidden = false;
+    draftPreferences = clonePreferences(savedPreferences);
+    renderOptions();
+  }
+
+  optionsBtn.addEventListener('click', showOptions);
+  optionsBack.addEventListener('click', () => {
+    stopCapture();
+    draftPreferences = clonePreferences(savedPreferences);
+    options.applyPreferences(clonePreferences(savedPreferences));
+    showStart();
+  });
+  optionsSave.addEventListener('click', () => {
+    stopCapture();
+    savedPreferences = clonePreferences(draftPreferences);
+    savePreferences(savedPreferences);
+    options.applyPreferences(clonePreferences(savedPreferences));
+    showStart();
+  });
+  optionsReset.addEventListener('click', () => {
+    stopCapture();
+    draftPreferences = clonePreferences(DEFAULT_PREFERENCES);
+    applyDraft();
+    renderOptions();
+  });
+
+    function renderSettingsForm(): void {
     settingsBody.replaceChildren();
 
     const checkboxRow = (labelText: string, value: boolean, hint: string) => {
@@ -324,6 +542,7 @@ export function createMenu(options: {
     colors.hidden = true;
     root.hidden = false;
     settingsScreen.hidden = true;
+    optionsScreen.hidden = true;
   }
 
   function showTests(): void {
@@ -335,6 +554,7 @@ export function createMenu(options: {
     colors.hidden = true;
     root.hidden = false;
     settingsScreen.hidden = true;
+    optionsScreen.hidden = true;
   }
 
   function showBots(): void {
@@ -346,6 +566,7 @@ export function createMenu(options: {
     colors.hidden = true;
     root.hidden = false;
     settingsScreen.hidden = true;
+    optionsScreen.hidden = true;
   }
 
   function showColors(difficulty: BotDifficulty): void {
@@ -356,6 +577,7 @@ export function createMenu(options: {
     tests.hidden = true;
     bots.hidden = true;
     settingsScreen.hidden = true;
+    optionsScreen.hidden = true;
     colors.hidden = false;
     root.hidden = false;
   }
@@ -368,6 +590,7 @@ export function createMenu(options: {
     bots.hidden = true;
     colors.hidden = true;
     settingsScreen.hidden = false;
+    optionsScreen.hidden = true;
     root.hidden = false;
     renderSettingsForm();
   }
@@ -474,5 +697,5 @@ export function createMenu(options: {
     showTests();
   });
 
-  return { element: root, show: showStart, hide };
+  return { element: root, show: showStart, hide, showOptions };
 }

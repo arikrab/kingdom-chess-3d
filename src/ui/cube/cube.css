@@ -179,6 +179,7 @@ body {
 /* Green arrows outside the board edges. They show on the front (dominant) face
    by default — one arrow per edge, one tap switches to the kingdom beyond. */
 .edge-indicator {
+  --arrow: calc(40px * var(--arrow-scale, 1));
   position: absolute;
   z-index: 5;
   pointer-events: none;
@@ -188,7 +189,7 @@ body {
   opacity: 0;
   cursor: pointer;
   color: rgba(64, 224, 144, 0.95);
-  font-size: 18px;
+  font-size: calc(18px * var(--arrow-scale, 1));
   line-height: 1;
   background: rgba(64, 224, 144, 0.2);
   box-shadow: 0 0 0 1px rgba(64, 224, 144, 0.6), 0 0 12px rgba(64, 224, 144, 0.28);
@@ -215,31 +216,31 @@ body {
 }
 /* Strips sit just OUTSIDE the board edge (negative offsets). */
 .edge-indicator.edge-top {
-  top: -58px;
+  top: calc(var(--arrow) * -1.45);
   left: 0;
   right: 0;
-  height: 40px;
+  height: var(--arrow);
   border-radius: 14px;
 }
 .edge-indicator.edge-bottom {
-  bottom: -58px;
+  bottom: calc(var(--arrow) * -1.45);
   left: 0;
   right: 0;
-  height: 40px;
+  height: var(--arrow);
   border-radius: 14px;
 }
 .edge-indicator.edge-left {
-  left: -58px;
+  left: calc(var(--arrow) * -1.45);
   top: 0;
   bottom: 0;
-  width: 40px;
+  width: var(--arrow);
   border-radius: 14px;
 }
 .edge-indicator.edge-right {
-  right: -58px;
+  right: calc(var(--arrow) * -1.45);
   top: 0;
   bottom: 0;
-  width: 40px;
+  width: var(--arrow);
   border-radius: 14px;
 }
 
@@ -666,7 +667,7 @@ body {
 
 .corner-btn {
   position: absolute;
-  transform: translate(-50%, -50%);
+  transform: translate(-50%, -50%) scale(var(--corner-scale, 1));
   min-width: 66px;
   padding: 9px 10px;
   font-size: 11.5px;
@@ -799,4 +800,22 @@ body {
 
 .cube.is-flipped .portal-tag {
   transform: translate(-50%, -50%) rotate(180deg);
+}
+
+.menu-options { /* options screen container */ }
+
+/* HUD options gear (desktop only) */
+.hud-gear {
+  position: absolute;
+  top: 46px;
+  right: 18px;
+  padding: 6px 10px;
+  font-size: 15px;
+  line-height: 1;
+  border-radius: 999px;
+  opacity: 0.85;
+}
+
+.hud-gear:hover {
+  opacity: 1;
 }

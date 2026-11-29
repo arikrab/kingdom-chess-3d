@@ -175,6 +175,7 @@ export function createGameController(options: {
     renderKingdomOwners();
     renderUnlockCounters();
     renderKingdomCooldowns();
+    renderPortals();
     highlight();
     renderTurn();
     renderGameOver(false);
@@ -485,6 +486,84 @@ export function createGameController(options: {
     }
   }
 
+  /**
+   * Portal indicators on the Top/Bottom kingdoms: the edge squares through
+   * which pieces can cross in. Black may only enter on its own rows (0-1),
+   * White on its own rows (6-7); the middle rows of the side edges open after
+   * the kingdom unlock. Rendered as a coloured rim around each face.
+   */
+  function renderPortals(): void {
+    for (const el of cube.querySelectorAll('.portal-layer')) el.remove();
+    const plies = pliesPlayed(state);
+    for (const face of ['top', 'bottom'] as const) {
+      const host = faceEl(face);
+      if (!host) continue;
+      const boardMoves = state.kingdoms[face]?.movesMade ?? 0;
+      const unlocked =
+        boardMoves >= config.knightEdgeUnlockBoardMoves || plies >= config.knightEdgeUnlockTotalPlies;
+      const layer = document.createElement('div');
+      layer.className = 'portal-layer';
+      const edges: ReadonlyArray<{
+        cls: string;
+        belt: string;
+        kind: 'row0' | 'row7' | 'col';
+        rows: readonly number[];
+      }> = [
+        {
+          cls: 'portal-edge portal-edge--top',
+          belt: face === 'top' ? 'south' : 'north',
+          kind: 'row0',
+          rows: [0, 0, 0, 0, 0, 0, 0, 0],
+        },
+        {
+          cls: 'portal-edge portal-edge--bottom',
+          belt: face === 'top' ? 'north' : 'south',
+          kind: 'row7',
+          rows: [7, 7, 7, 7, 7, 7, 7, 7],
+        },
+        {
+          cls: 'portal-edge portal-edge--left',
+          belt: 'west',
+          kind: 'col',
+          rows: [0, 1, 2, 3, 4, 5, 6, 7],
+        },
+        {
+          cls: 'portal-edge portal-edge--right',
+          belt: 'east',
+          kind: 'col',
+          rows: [0, 1, 2, 3, 4, 5, 6, 7],
+        },
+      ];
+      for (const edge of edges) {
+        const edgeEl = document.createElement('div');
+        edgeEl.className = edge.cls;
+        edgeEl.title = `${face === 'top' ? 'Top' : 'Bottom'} kingdom · ${edge.belt} edge — ${
+          unlocked ? 'all rows open' : 'own-side rows only until the unlock'
+        }`;
+        for (const row of edge.rows) {
+          const seg = document.createElement('div');
+          seg.className = 'portal-seg';
+          if (row <= 1) seg.classList.add('portal-black');
+          else if (row >= 6) seg.classList.add('portal-white');
+          else seg.classList.add(unlocked ? 'portal-open' : 'portal-locked');
+          edgeEl.append(seg);
+        }
+        const tag = (text: string, where: 'center' | 'start' | 'end'): HTMLElement => {
+          const t = document.createElement('div');
+          t.className = 'portal-tag';
+          t.textContent = text;
+          if (where !== 'center') t.classList.add(`portal-tag--${where}`);
+          return t;
+        };
+        if (edge.kind === 'row0') edgeEl.append(tag('B', 'center'));
+        else if (edge.kind === 'row7') edgeEl.append(tag('W', 'center'));
+        else edgeEl.append(tag('B', 'start'), tag('W', 'end'));
+        layer.append(edgeEl);
+      }
+      host.append(layer);
+    }
+  }
+
   function renderLastMove(): void {
     for (const el of cube.querySelectorAll('.last-from, .last-to')) {
       el.classList.remove('last-from', 'last-to');
@@ -579,6 +658,7 @@ export function createGameController(options: {
     renderLastMove();
     renderUnlockCounters();
     renderKingdomCooldowns();
+    renderPortals();
     highlight();
     renderTurn();
     renderGameOver(false);
@@ -599,6 +679,7 @@ export function createGameController(options: {
     renderLastMove();
     renderUnlockCounters();
     renderKingdomCooldowns();
+    renderPortals();
     highlight();
     const index = state.moveHistory.length - 1;
     const record = state.moveHistory[index];
@@ -663,6 +744,7 @@ export function createGameController(options: {
   renderGameOver(false);
   renderUndo();
   renderActions();
+  renderPortals();
   scheduleBot();
 
   return {
@@ -684,6 +766,7 @@ export function createGameController(options: {
       renderLastMove();
       renderUnlockCounters();
       renderKingdomCooldowns();
+      renderPortals();
     renderKingdomCooldowns();
       highlight();
       renderUndo();
@@ -709,6 +792,7 @@ export function createGameController(options: {
       config = next;
       renderUnlockCounters();
       renderKingdomCooldowns();
+      renderPortals();
     renderKingdomCooldowns();
     },
     dispose: () => {

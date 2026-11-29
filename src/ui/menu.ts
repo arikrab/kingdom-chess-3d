@@ -184,6 +184,15 @@ export function createMenu(options: {
   const optionsBack = el('button', 'menu-back', '← Back');
   const optionsTitle = el('div', 'menu-tests-title', 'Options');
   optionsHead.append(optionsBack, optionsTitle);
+  const optionsPreviewRow = el('label', 'menu-bind-row menu-preview-row');
+  const optionsPreviewInput = document.createElement('input');
+  optionsPreviewInput.type = 'checkbox';
+  optionsPreviewInput.className = 'menu-checkbox';
+  optionsPreviewRow.append(
+    optionsPreviewInput,
+    el('div', 'menu-bind-label', 'Preview — play with the cube'),
+    el('span', 'menu-bind-key', 'no overlay'),
+  );
   const optionsBody = el('div', 'menu-options-body');
   const optionsFoot = el('div', 'menu-options-foot');
   const optionsSave = el('button', 'menu-btn menu-btn-primary menu-btn-small', 'Save & apply');
@@ -194,7 +203,7 @@ export function createMenu(options: {
     'menu-hint',
     'Rebind keys (click Set, then press a key), resize the green indicators and reorder the plane buttons. Saved on this device. Desktop only — phones get a simplified UI later.',
   );
-  optionsScreen.append(optionsHead, optionsBody, optionsNote, optionsFoot);
+  optionsScreen.append(optionsHead, optionsPreviewRow, optionsBody, optionsNote, optionsFoot);
 
   root.append(start, tests, bots, colors, settingsScreen, optionsScreen);
 
@@ -367,6 +376,16 @@ export function createMenu(options: {
     });
   }
 
+  function setPreviewMode(on: boolean): void {
+    root.classList.toggle('is-preview', on);
+    document.body.classList.toggle('options-preview', on);
+    optionsPreviewInput.checked = on;
+  }
+
+  optionsPreviewInput.addEventListener('change', () => {
+    setPreviewMode(optionsPreviewInput.checked);
+  });
+
   function showOptions(): void {
     stopTimer();
     stopCapture();
@@ -378,6 +397,7 @@ export function createMenu(options: {
     settingsScreen.hidden = true;
     optionsScreen.hidden = false;
     root.hidden = false;
+    setPreviewMode(false);
     draftPreferences = clonePreferences(savedPreferences);
     renderOptions();
   }
@@ -385,12 +405,14 @@ export function createMenu(options: {
   optionsBtn.addEventListener('click', showOptions);
   optionsBack.addEventListener('click', () => {
     stopCapture();
+    setPreviewMode(false);
     draftPreferences = clonePreferences(savedPreferences);
     options.applyPreferences(clonePreferences(savedPreferences));
     showStart();
   });
   optionsSave.addEventListener('click', () => {
     stopCapture();
+    setPreviewMode(false);
     savedPreferences = clonePreferences(draftPreferences);
     savePreferences(savedPreferences);
     options.applyPreferences(clonePreferences(savedPreferences));
@@ -534,6 +556,7 @@ export function createMenu(options: {
   }
 
   function showStart(): void {
+    setPreviewMode(false);
     stopTimer();
     panel.hidden = true;
     start.hidden = false;

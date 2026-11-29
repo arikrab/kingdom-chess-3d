@@ -939,9 +939,12 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
     ) {
       return;
     }
-    // Do not drive the cube while a menu / options overlay is open.
+    // Do not drive the cube while a menu / options overlay is open — unless
+    // the options screen is in "play with the cube" preview mode.
     const menuRoot = document.querySelector<HTMLElement>('.menu');
-    if (menuRoot !== null && !menuRoot.hidden) return;
+    if (menuRoot !== null && !menuRoot.hidden && !menuRoot.classList.contains('is-preview')) {
+      return;
+    }
     const hotkey = CORNER_HOTKEYS[`${event.shiftKey ? 'shift+' : ''}${event.key.toLowerCase()}`];
     if (hotkey !== undefined) {
       setCornerViewByIndex(hotkey);

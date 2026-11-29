@@ -427,7 +427,12 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
     const btn = makeButton(view.label);
     btn.classList.add('corner-btn');
     btn.title = `View ${view.title} (${CORNER_HOTKEY_LABELS[index] ?? ''})`;
-    btn.addEventListener('click', () => setCornerView(view.orientation));
+    // Fire on press so a button that is still settling cannot swallow the tap.
+    btn.addEventListener('pointerdown', (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      setCornerViewByIndex(index);
+    });
     cornerNav.appendChild(btn);
     cornerButtons.push({ btn, corner: view.corner });
   });
@@ -510,7 +515,8 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
     const marginTop = 26;
     // Keep the bottom-corner buttons above the plane switcher / auto-rotate row.
     const marginBottom = 170;
-    cornerButtons.forEach((entry) => {
+    const bottomLimit = window.innerHeight - marginBottom;
+    const positions = cornerButtons.map((entry) => {
       const point = project({
         x: entry.corner.x * frame.half,
         y: entry.corner.y * frame.half,
@@ -521,10 +527,29 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
       const distance = Math.hypot(dx, dy) || 1;
       // Push just past the 48px edge shifters so the button sits in the gap.
       const push = 52;
-      const x = point.x + (dx / distance) * push;
-      const y = point.y + (dy / distance) * push;
-      entry.btn.style.left = `${clamp(x, marginX, window.innerWidth - marginX)}px`;
-      entry.btn.style.top = `${clamp(y, marginTop, window.innerHeight - marginBottom)}px`;
+      return {
+        x: clamp(point.x + (dx / distance) * push, marginX, window.innerWidth - marginX),
+        y: clamp(point.y + (dy / distance) * push, marginTop, bottomLimit),
+      };
+    });
+    // Push apart buttons that project on top of each other (near/far corners).
+    for (let pass = 0; pass < 4; pass += 1) {
+      for (let i = 0; i < positions.length; i += 1) {
+        for (let j = i + 1; j < positions.length; j += 1) {
+          const a = positions[i];
+          const b = positions[j];
+          if (!a || !b) continue;
+          if (Math.abs(a.x - b.x) < 78 && Math.abs(a.y - b.y) < 36) {
+            b.y = clamp(b.y + 36, marginTop, bottomLimit);
+          }
+        }
+      }
+    }
+    cornerButtons.forEach((entry, index) => {
+      const pos = positions[index];
+      if (!pos) return;
+      entry.btn.style.left = `${pos.x}px`;
+      entry.btn.style.top = `${pos.y}px`;
     });
   }
 
@@ -573,8 +598,21 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
     applyOrientation(true);
   }
 
+  function clearCornerActive(): void {
+    for (const entry of cornerButtons) entry.btn.classList.remove('is-active');
+  }
+
+  /** Activate one of the 8 multi-kingdom views and mark its button. */
+  function setCornerViewByIndex(index: number): void {
+    const view = CORNER_VIEWS[index];
+    if (!view) return;
+    setCornerView(view.orientation);
+    cornerButtons.forEach((entry, i) => entry.btn.classList.toggle('is-active', i === index));
+  }
+
   function snapTo(face: FaceId): void {
     setAutoRotate(false);
+    clearCornerActive();
     activeFace = face;
     const base = snapOrientation(face);
     orientation = flipped ? mat3Mul(rotZ(180), base) : base;
@@ -594,6 +632,7 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
 
   function showHome(): void {
     setAutoRotate(false);
+    clearCornerActive();
     activeFace = null;
     orientation = HOME_ORIENTATION;
     applyOrientation(true);
@@ -652,6 +691,10 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
     status.textContent = `Front: ${FACE_LABELS[front]} · Top: ${FACE_LABELS[top]}`;
     for (const [face, btn] of faceButtons) {
       btn.classList.toggle('is-active', activeFace === face);
+      btn.classList.toggle(
+        'is-visible',
+        mat3Apply(orientation, CSS_FACE_NORMALS[face]).z > 0.15,
+      );
     }
     homeButton.classList.toggle('is-active', activeFace === null);
     autoButton.classList.toggle('is-active', autoRotate);
@@ -747,6 +790,7 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
   // ---- board drag + Shift+mouse rotate ----
   function onPointerDown(event: PointerEvent): void {
     if (event.pointerType === 'mouse' && event.button !== 0) return;
+    clearCornerActive();
     dragging = true;
     lastX = event.clientX;
     lastY = event.clientY;
@@ -832,8 +876,7 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
     }
     const hotkey = CORNER_HOTKEYS[`${event.shiftKey ? 'shift+' : ''}${event.key.toLowerCase()}`];
     if (hotkey !== undefined) {
-      const view = CORNER_VIEWS[hotkey];
-      if (view) setCornerView(view.orientation);
+      setCornerViewByIndex(hotkey);
       event.preventDefault();
       return;
     }

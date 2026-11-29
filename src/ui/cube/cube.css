@@ -411,6 +411,7 @@ body {
 }
 
 .btn {
+  position: relative;
   pointer-events: auto;
   appearance: none;
   border: 1px solid rgba(255, 255, 255, 0.16);
@@ -441,6 +442,24 @@ body {
   border-color: var(--accent);
   color: #fff;
   box-shadow: 0 0 0 2px rgba(110, 168, 254, 0.28), 0 0 18px rgba(110, 168, 254, 0.35);
+}
+
+/* Plane buttons: green dot = this kingdom is currently facing the viewer. */
+.btn.is-visible {
+  border-color: rgba(64, 224, 144, 0.55);
+  color: #d9ffe9;
+}
+
+.btn.is-visible::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  right: 4px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #40e090;
+  box-shadow: 0 0 6px rgba(64, 224, 144, 0.9);
 }
 
 .hint {
@@ -648,17 +667,25 @@ body {
 .corner-btn {
   position: absolute;
   transform: translate(-50%, -50%);
-  min-width: 60px;
-  padding: 7px 8px;
-  font-size: 11px;
+  min-width: 66px;
+  padding: 9px 10px;
+  font-size: 11.5px;
   letter-spacing: 0.04em;
   border-radius: 10px;
-  opacity: 0.85;
+  opacity: 0.9;
   pointer-events: auto;
+  touch-action: manipulation;
 }
 
 .corner-btn:hover {
   opacity: 1;
+}
+
+.corner-btn.is-active {
+  opacity: 1;
+  border-color: rgba(64, 224, 144, 0.85);
+  color: #e6fff1;
+  box-shadow: 0 0 0 2px rgba(64, 224, 144, 0.25), 0 0 16px rgba(64, 224, 144, 0.4);
 }
 
 /* Entry portals on the Top/Bottom kingdoms */

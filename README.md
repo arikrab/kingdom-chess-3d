@@ -31,7 +31,10 @@ No gameplay work starts until a **visible, rotatable CSS 3D cube** with 6 empty
   `src/ui/game/pieceIcons.ts` (6 pieces, one `100×100` viewBox, `currentColor`
   so White/Black share the same icon). No third-party artwork, icon packs or
   font files are used, so the pieces are fully owned and safe for commercial
-  distribution.
+  distribution. The **knight** is a silhouette traced from the project owner's
+  reference photo (rearing horse) rather than drawn from scratch — if that
+  reference is not owned/licensed, redraw the same pose before a commercial
+  release to avoid it being a derivative work.
 - **UI text uses the system font stack** (`system-ui, -apple-system, …`) — no
   embedded webfonts to license. Swap in an OFL brand font later if desired.
 

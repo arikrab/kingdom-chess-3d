@@ -1,0 +1,25 @@
+Copyright (c) 2026 Arik Rabinovich. All rights reserved.
+
+Kingdoms / Kingdoms Cube Chess
+------------------------------
+
+This project — including its source code, game rules, documentation, artwork
+(the piece icons, including the traced knight silhouette), interface design and
+the "Kingdoms" name — is proprietary software.
+
+No permission is granted to copy, modify, merge, publish, distribute,
+sublicense, or sell this software or any part of it, in source or compiled
+form, without the prior written permission of the copyright holder.
+
+The source code is made available for viewing and evaluation only (for example
+as a portfolio/code-review reference). Any other use requires a written licence
+from the copyright holder. Licensing and commercial enquiries:
+arik.rabinovich@gmail.com
+
+Third-party components: this project uses development-time dependencies only
+(TypeScript, Vite, Vitest), each governed by its own licence. No third-party
+runtime libraries, fonts or icon packs are included.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.

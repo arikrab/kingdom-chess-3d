@@ -38,6 +38,19 @@ No gameplay work starts until a **visible, rotatable CSS 3D cube** with 6 empty
 - **UI text uses the system font stack** (`system-ui, -apple-system, …`) — no
   embedded webfonts to license. Swap in an OFL brand font later if desired.
 
+## License
+
+**Proprietary — All Rights Reserved.** The game, its source, art and name are
+not open source; see [`LICENSE`](LICENSE). The repo is meant for viewing /
+portfolio evaluation, with showcase access on request.
+
+- **Monetisation (ads, selling the app) is reserved to the copyright holder.**
+  Do not use MIT/Apache/GPL for the app if you intend to sell it — permissive
+  licences let anyone clone and monetise it.
+- If you later want the source publicly visible as a portfolio, switch to a
+  **source-available** licence such as *PolyForm Noncommercial 1.0.0* or
+  *FSL-1.1* (both keep commercial rights with you).
+
 ## Layout
 
 - `src/engine/` — pure engine (cube topology + rotation now; gameplay later).

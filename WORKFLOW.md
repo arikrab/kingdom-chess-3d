@@ -17,6 +17,9 @@ committed.
 The gate lives in the task sequence (§3), the skills
 (`git-checkpoint-workflow`, `css3d-board-ui`), and the commit checkpoints (§5).
 
+**Status: passed** — the cube rendered, rotated, and snapped/focused in User QA
+(Phase 4 sign-off), so gameplay work is unlocked (Phase 5 below).
+
 ---
 
 ## 2. Roles, models & skills
@@ -27,6 +30,9 @@ The gate lives in the task sequence (§3), the skills
 | Engine Coder | DeepSeek execution | `pure-ts-engine-guardrails`, `cube-topology-rules`, `vitest-verification-gate` | `src/engine` implementation |
 | Test/QA Verifier | DeepSeek execution | `vitest-verification-gate`, `cube-topology-rules`, `pure-ts-engine-guardrails` | tests + gates |
 | CSS 3D/UI Builder | DeepSeek execution | `css3d-board-ui`, `git-checkpoint-workflow` | `src/ui/cube` |
+| Rules Auditor | DeepSeek execution | `kingdoms-rules-conformance`, `vitest-verification-gate` | `docs/`, skills, conformance audit |
+| Self-Play Verifier | DeepSeek execution | `pure-ts-engine-guardrails`, `vitest-verification-gate`, `kingdoms-rules-conformance` | `src/engine/ai`, `setup.ts`, selfplay harness |
+| Config Engineer | DeepSeek execution | `pure-ts-engine-guardrails`, `vitest-verification-gate` | config/movement/movegen |
 
 Skills live in `.agents/skills/<name>/SKILL.md`.
 
@@ -72,17 +78,21 @@ Each batch follows the **verify loop** (§4). Status: `[ ]` pending, `[x]` done,
 
 ### Phase 4 — USER QA  `[x]` — signed off by user
 User verified the cube is **visible**, **rotatable** (drag), and faces **snap/focus**
-cleanly. Sign-off received; gameplay phases are unlocked but remain deferred by
-request. Follow-up UI request implemented: Z-axis roll, nudge/turn control pads,
+cleanly. Sign-off received; gameplay phases are unlocked (Phase 5 below). Follow-up UI request implemented: Z-axis roll, nudge/turn control pads,
 and removal of the ±90° pitch limit.
 
-### Phase 5+ — Gameplay (DEFERRED — guidelines only)
-Pure engine gameplay (`game/types.ts`, board, movegen, capture/win, cooldown,
-lock rule, tie-breaker, turn cycle, serialize + full test-first suites) →
-2D gameplay UI (piece sprites, select/move highlights, cross-face moves, HUD) →
-mode select / cooldown HUD / save-load → Capacitor/Tauri hardening.
-**Reopen at Phase 5:** the king/kingdom distribution question (how "4 of 6" and
-"3-3" stay reachable) — see `docs/rules.md`.
+### Phase 5 — Gameplay (replan — in progress)
+> The king/kingdom distribution question is resolved: **12-Kings layout** —
+> every kingdom hosts both colours, one King each, `homeKingdomId` = its face.
+> Canonical rules: `docs/rules.md`; conformance checklist:
+> `kingdoms-rules-conformance`. Current phases:
+
+| Phase | Task | In → Out | Acceptance | Role |
+|---|---|---|---|---|
+| 5.1 Win pipeline | `win.ts` + applyMove/turn wiring: king capture → kingdom `WON` + `capturedKings` + cooldown (Pawn/King guest exception); 4-of-6 win; 3-3 tie-break (`DRAW` / `SUDDEN_DEATH_FIRST_KING` / `SUDDEN_DEATH_ALL_KINGS`, 0-Kings immediate loss); per-cycle cooldown decrement; no-moves → draw | state → winner | `npm test` win branches green, 112 existing tests stay green | Engine Coder |
+| 5.2 Config-driven entry rules + self-play harness | config fields (14/80 defaults, same-side entry/exit, backward-capture lock) threaded through `canEnterTopBottom`/movegen; `setup.ts` (`createStandardSetup`, demo re-export); `src/engine/ai/selfplay.ts` + `npm run selfplay` (≥40 plies per difficulty, per-ply invariants, 0 violations) | config → rules | `npm test` + `npm run selfplay` green | Config Engineer + Self-Play Verifier |
+| 5.3 Docs/skills | `docs/rules.md` canonical rules; `kingdoms-rules-conformance` skill; vitest gate + roles/plan updates | — → docs | docs match engine; skills load in DSH | Rules Auditor |
+| 5.4 Improvements before app/multiplayer | polish + fixes before Capacitor/Tauri app and online multiplayer | — → app-ready | tbd | Planner |
 
 ---
 
@@ -92,10 +102,11 @@ mode select / cooldown HUD / save-load → Capacitor/Tauri hardening.
 2. Implement the batch.
 3. `npm run typecheck` — green.
 4. `npm test` — green (engine batches).
-5. Stop at User QA gates when required.
-6. Fix failures (never skip/only/silence tests).
-7. Update status here + commit (§5).
-8. Advance.
+5. `npm run selfplay` — 0 violations (gameplay batches).
+6. Stop at User QA gates when required.
+7. Fix failures (never skip/only/silence tests).
+8. Update status here + commit (§5).
+9. Advance.
 
 ---
 
@@ -148,8 +159,6 @@ mode select / cooldown HUD / save-load → Capacitor/Tauri hardening.
 | 43 | `fix(engine): Knights may only enter Top/Bottom on middle rows until the edge unlock (blocks Ng8->Te1 King grab) + regression test` | tsc + vitest | [x] |
 | 44 | `fix(engine): Top/Bottom entries before unlock must land on the same-colour side (blocks Black King Ne8->Te1 White-side capture) + regression tests` | tsc + vitest | [x] |
 | 45 | `fix(engine,ui): same-colour-side exit from Top/Bottom (blocks Black King Be8->Ne1) + stalemate/no-moves draw detection + self-play test` | tsc + vitest + build | [x] |
-
-Post-gate gameplay commits are appended here once Phase 5 begins.
 
 ---
 

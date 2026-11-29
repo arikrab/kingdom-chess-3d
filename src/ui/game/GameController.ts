@@ -359,6 +359,7 @@ export function createGameController(options: {
     for (const face of ['top', 'bottom'] as const) {
       const host = cube.querySelector<HTMLElement>(`.face[data-face="${face}"]`);
       if (!host) continue;
+      if (cooldownRemainingFor(face) > 0) continue;
       const boardMoves = state.kingdoms[face]?.movesMade ?? 0;
       const unlocked = boardMoves >= boardTarget || plies >= pliesTarget;
       const badge = document.createElement('div');
@@ -378,6 +379,52 @@ export function createGameController(options: {
         ? `${otherColor} Knights may now enter the edge ranks (1–2 / 7–8) here; ${ownColor} Knights enter freely`
         : `${otherColor} Knights may only enter the middle ranks (4–6) here until ${boardTarget} moves in this kingdom or ${pliesTarget} total moves; ${ownColor} Knights enter freely`;
       host.appendChild(badge);
+    }
+  }
+
+  /** Longest remaining cooldown (turn cycles) among pieces from `face`. */
+  function cooldownRemainingFor(face: FaceId): number {
+    let remaining = 0;
+    for (const piece of Object.values(state.board)) {
+      if (piece.originKingdomId !== face) continue;
+      const cycles = cooldownFor(state, piece.id);
+      if (cycles > remaining) remaining = cycles;
+    }
+    return remaining;
+  }
+
+  /**
+   * Countdown meter in the middle of a won kingdom until its pieces are active
+   * again (post-win cooldown, counted in full turn cycles).
+   */
+  function renderKingdomCooldowns(): void {
+    for (const el of cube.querySelectorAll('.kingdom-cooldown')) el.remove();
+    const total = config.cooldownCycles;
+    for (const face of FACE_IDS) {
+      const remaining = cooldownRemainingFor(face);
+      if (remaining <= 0) continue;
+      const host = faceEl(face);
+      if (!host) continue;
+      const box = document.createElement('div');
+      box.className = 'kingdom-cooldown';
+      const label = document.createElement('div');
+      label.className = 'kingdom-cooldown-label';
+      label.textContent = 'Pieces on cooldown';
+      const count = document.createElement('div');
+      count.className = 'kingdom-cooldown-count';
+      count.textContent = String(remaining);
+      const meter = document.createElement('div');
+      meter.className = 'kingdom-cooldown-meter';
+      const fill = document.createElement('div');
+      fill.className = 'kingdom-cooldown-fill';
+      const ratio = total > 0 ? remaining / total : 1;
+      fill.style.width = `${Math.max(0, Math.min(1, ratio)) * 100}%`;
+      meter.append(fill);
+      const sub = document.createElement('div');
+      sub.className = 'kingdom-cooldown-sub';
+      sub.textContent = `of ${total} turn cycles`;
+      box.append(label, count, meter, sub);
+      host.append(box);
     }
   }
 
@@ -473,6 +520,7 @@ export function createGameController(options: {
     renderKingdomOwners();
     renderLastMove();
     renderUnlockCounters();
+    renderKingdomCooldowns();
     highlight();
     renderTurn();
     renderGameOver(false);
@@ -491,6 +539,7 @@ export function createGameController(options: {
     renderPieces();
     renderLastMove();
     renderUnlockCounters();
+    renderKingdomCooldowns();
     highlight();
     const index = state.moveHistory.length - 1;
     const record = state.moveHistory[index];
@@ -573,6 +622,8 @@ export function createGameController(options: {
       renderKingdomOwners();
       renderLastMove();
       renderUnlockCounters();
+      renderKingdomCooldowns();
+    renderKingdomCooldowns();
       highlight();
       renderUndo();
       scheduleBot();
@@ -593,6 +644,8 @@ export function createGameController(options: {
     setConfig: (next: GameConfig) => {
       config = next;
       renderUnlockCounters();
+      renderKingdomCooldowns();
+    renderKingdomCooldowns();
     },
     dispose: () => {
       cancelBot();

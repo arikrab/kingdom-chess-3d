@@ -542,3 +542,116 @@ body {
   color: #ffd9a0;
   border: 1px solid rgba(255, 186, 90, 0.7);
 }
+
+/* Won kingdom: translucent wash in the winning side's colour */
+.face.is-won-white::before,
+.face.is-won-black::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 8px;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.face.is-won-white::before {
+  background: rgba(240, 248, 255, 0.3);
+  box-shadow: inset 0 0 40px rgba(255, 255, 255, 0.25);
+}
+
+.face.is-won-black::before {
+  background: rgba(4, 8, 16, 0.55);
+  box-shadow: inset 0 0 40px rgba(120, 80, 20, 0.3);
+}
+
+/* Post-win cooldown countdown in the middle of the kingdom */
+.kingdom-cooldown {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: rgba(8, 14, 26, 0.88);
+  border: 1px solid rgba(255, 196, 96, 0.55);
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.45), 0 0 18px rgba(255, 196, 96, 0.15);
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.kingdom-cooldown-label {
+  font-size: calc(var(--face-size) / 8 * 0.19);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #ffd9a0;
+}
+
+.kingdom-cooldown-count {
+  font-size: calc(var(--face-size) / 8 * 0.52);
+  font-weight: 700;
+  line-height: 1;
+  color: #ffe9c4;
+}
+
+.kingdom-cooldown-meter {
+  width: calc(var(--face-size) * 0.34);
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 233, 196, 0.18);
+  overflow: hidden;
+}
+
+.kingdom-cooldown-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #ff9f43, #ffd166);
+  transition: width 0.3s ease;
+}
+
+.kingdom-cooldown-sub {
+  font-size: calc(var(--face-size) / 8 * 0.15);
+  color: #b9a687;
+}
+
+/* 8 corner-view buttons (several kingdoms at once) */
+.corner-nav {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.corner-nav-col {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  pointer-events: auto;
+}
+
+.corner-nav-left {
+  left: 15.5%;
+}
+
+.corner-nav-right {
+  right: 15.5%;
+}
+
+.corner-btn {
+  min-width: 60px;
+  padding: 7px 8px;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  border-radius: 10px;
+  opacity: 0.85;
+}
+
+.corner-btn:hover {
+  opacity: 1;
+}

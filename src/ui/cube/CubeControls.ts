@@ -176,6 +176,30 @@ function frontFaceId(orientation: Mat3): FaceId {
   return best;
 }
 
+/** Faces currently pointing at the viewer, strongest first (used for badges). */
+function visibleFaces(orientation: Mat3): FaceId[] {
+  return [...FACE_IDS]
+    .map((face) => ({ face, z: mat3Apply(orientation, CSS_FACE_NORMALS[face]).z }))
+    .filter((entry) => entry.z > 0.15)
+    .sort((a, b) => b.z - a.z)
+    .map((entry) => entry.face);
+}
+
+/**
+ * One of the 8 multi-kingdom "corner" views: tilt the home view by +/-22° and
+ * yaw in 90° steps so each corner of the cube is shown (3 kingdoms at once).
+ */
+function cornerView(index: number): { orientation: Mat3; label: string; title: string } {
+  const upper = index < 4;
+  const yaw = -36 + 90 * (index % 4);
+  const pitch = upper ? -22 : 22;
+  const orientationVal = mat3FromEulerCss(pitch, yaw);
+  const faces = visibleFaces(orientationVal);
+  const label = faces.map((face) => FACE_LABELS[face].slice(0, 1)).join('·');
+  const title = faces.map((face) => FACE_LABELS[face]).join(' + ');
+  return { orientation: orientationVal, label, title };
+}
+
 function topFaceId(orientation: Mat3): FaceId {
   let best: FaceId = 'top';
   let bestY = Infinity;
@@ -309,13 +333,30 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
   autoButton.addEventListener('click', () => setAutoRotate(!autoRotate));
   toggleRow.appendChild(autoButton);
 
+  // 8 corner-view buttons around the cube: each shows several kingdoms at once.
+  const cornerNav = document.createElement('div');
+  cornerNav.className = 'corner-nav';
+  const cornerLeft = document.createElement('div');
+  cornerLeft.className = 'corner-nav-col corner-nav-left';
+  const cornerRight = document.createElement('div');
+  cornerRight.className = 'corner-nav-col corner-nav-right';
+  for (let index = 0; index < 8; index += 1) {
+    const view = cornerView(index);
+    const btn = makeButton(view.label);
+    btn.classList.add('corner-btn');
+    btn.title = `View ${view.title}`;
+    btn.addEventListener('click', () => setCornerView(view.orientation));
+    (index < 4 ? cornerLeft : cornerRight).appendChild(btn);
+  }
+  cornerNav.append(cornerLeft, cornerRight);
+
   const hint = document.createElement('div');
   hint.className = 'hint';
   hint.textContent =
     'Drag board to rotate · Shift+drag/mouse = Z roll · arrows: drag = slider, tap = 15°, double-click = 90° · double-tap a green edge = view from that side';
 
   controls.append(faceRow, toggleRow, hint);
-  hud.append(brand, status, dpad, controls);
+  hud.append(brand, status, dpad, controls, cornerNav);
 
   // ---- transform ----
   function applyOrientation(animate: boolean, durationMs = 300): void {
@@ -329,6 +370,13 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
   /** Rotate the cube about a fixed SCREEN axis (premultiply). */
   function screenRotate(axis: 'X' | 'Y' | 'Z', deg: number): void {
     orientation = mat3Mul(axisRotation(axis, deg), orientation);
+  }
+
+  function setCornerView(next: Mat3): void {
+    setAutoRotate(false);
+    activeFace = null;
+    orientation = next;
+    applyOrientation(true);
   }
 
   function snapTo(face: FaceId): void {

@@ -168,6 +168,7 @@ and removal of the ±90° pitch limit.
 | 52 | `feat(engine): isLegalMove validateMove for untrusted/network moves + describeMove notation (+tests)` | tsc + vitest | [x] |
 | 53 | `feat(ui): Rules & settings screen (persisted, applies live) + turn-numbered notation move log` | tsc + vitest + CDP | [x] |
 | 54 | `feat(ui,engine): Undo button (bot: rewinds human+bot plies; hot-seat: one ply) + pieceType on move records` | tsc + vitest + CDP | [x] |
+| 55 | `feat(ui): won-kingdom colour wash, centre cooldown countdown meter, 8 corner-view buttons` | tsc + vitest + CDP | [x] |
 
 ---
 
@@ -226,6 +227,7 @@ and removal of the ±90° pitch limit.
 | v0.49 | Self-play conformance: setup moved into the engine (`createStandardSetup`, 192 pieces/12 Kings), seeded bot RNG, `npm run selfplay` harness checking per-ply invariants + entry/exit + cooldown + win consistency. Reports: easy 60 plies/1 cap, medium 50/27 (1 kingdom each), hard 40/0, extreme 40/7 — **0 violations each**, deterministic. UI: game-over overlay (winner/draw + kingdom score + rematch), kingdom-ownership marks, cooldown dimming, 4-kingdom win test scenario. 152 tests | user: play against yourself & check all rules |
 | v0.50 | Recommendations implemented: `validateMove`/`isLegalMove` (rejects missing piece, wrong owner/piece-id, illegal target, missing castling/en-passant flags, missing/invalid promotion, game-over); `describeMove` notation (`0-0`, `×`, `e.p.`, `=Q`) + turn-numbered log; persisted **Rules & settings** screen (lock rule, 3-3 tie-break, cooldown cycles/apply, knight unlock thresholds, same-side entry, backward lock) applying live to the game and the unlock badge. 168 tests, selfplay 4/4 clean | user: implement the recommendations |
 | v0.51 | Undo button in the move-log panel: in bot games the most recent snapshot where the human is to move is restored (so one click rewinds the bot's reply and the human's move), in hot-seat it rewinds one ply; restores pieces, last-move tiles, unlock counters, kingdom owners, log and turn badge, cancels a pending bot timer and is disabled when nothing can be undone. Move history records now carry `pieceType` so the log can be rebuilt. Verified: bot game 2 plies → undo → 0 plies, pawn back, White to move. 169 tests | user: add undo button to bot play |
+| v0.52 | Won kingdoms now get a translucent **colour wash in the winning side's colour** over the whole face (white / dark tint + owner tag + glow). A **cooldown countdown meter** sits in the middle of a won kingdom showing the remaining turn cycles and a progress bar until its pieces are active again (and replaces the knight-unlock badge there). **8 corner-view buttons** (left column = 4 top corners, right = 4 bottom corners, labelled with the 3 visible kingdoms e.g. `N·E·T`) snap the cube to multi-kingdom views. Verified in-browser: won North shows white wash + `Pieces on cooldown 5 of 5`; all 8 corner views switch the front face. 169 tests, selfplay 4/4 clean | user: won opacity layer, cooldown meter in middle, 8 buttons for multiple kingdoms |
 
 **Design decisions (changelog):**
 - **2D boards on a CSS 3D cube, not WebGL/Three.js** — portability (Capacitor/

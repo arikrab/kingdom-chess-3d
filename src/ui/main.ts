@@ -5,8 +5,10 @@ import type { CubeControls } from './cube/CubeControls';
 import { createCubeScene } from './cube/CubeScene';
 import { createDemoGame } from './game/demo';
 import { createGameController } from './game/GameController';
+import type { GameController } from './game/GameController';
 import { TEST_SCENARIOS } from './game/testScenarios';
 import { createMenu } from './menu';
+import type { MenuHandle } from './menu';
 import './cube/cube.css';
 import './game/game.css';
 import './menu.css';
@@ -21,13 +23,18 @@ app.appendChild(scene.scene);
 
 const config = { ...DEFAULT_CONFIG, lockRuleEnabled: false };
 let controls: CubeControls | undefined;
+let gameRef: GameController | undefined;
+let menu: MenuHandle | undefined;
 const game = createGameController({
   cube: scene.cube,
   // Lock rule off for the demo so cross-board moves are immediately visible.
   config,
   state: createDemoGame(),
   onMove: (move) => controls?.highlightPlane(move.to.face),
+  onRematch: () => gameRef?.loadState(createDemoGame()),
+  onMainMenu: () => menu?.show(),
 });
+gameRef = game;
 app.appendChild(game.element);
 
 controls = createCubeControls({
@@ -37,7 +44,7 @@ controls = createCubeControls({
 });
 app.appendChild(controls.hud);
 
-const menu = createMenu({
+menu = createMenu({
   game,
   config,
   snapTo: (face) => controls?.snapTo(face),

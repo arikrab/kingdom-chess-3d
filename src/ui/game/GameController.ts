@@ -2,8 +2,10 @@ import {
   applyMove,
   canEnterTopBottom,
   chooseBotMove,
+  cooldownFor,
   hasLegalMoves,
   generateMoves,
+  FACE_IDS,
   isFaceId,
   knightCubeJumps,
   KNIGHT_EDGE_UNLOCK_BOARD_MOVES,
@@ -85,6 +87,9 @@ export function createGameController(options: {
   bot?: { color: PlayerColor; difficulty: BotDifficulty } | null;
   /** Notified after every applied move (used to highlight the last plane). */
   onMove?: (move: Move) => void;
+  /** Game-over overlay actions. */
+  onRematch?: () => void;
+  onMainMenu?: () => void;
 }): GameController {
   const { cube, config } = options;
   let state = options.state;
@@ -117,6 +122,95 @@ export function createGameController(options: {
   document.body.append(winToast);
   let toastTimer: number | undefined;
 
+  const gameOverEl = document.createElement('div');
+  gameOverEl.className = 'game-over';
+  gameOverEl.hidden = true;
+  document.body.append(gameOverEl);
+
+  function isGameOver(): boolean {
+    return (
+      state.status === 'WON' ||
+      state.status === 'DRAW' ||
+      state.isDraw ||
+      state.winner !== null
+    );
+  }
+
+  function kingdomScore(color: PlayerColor): number {
+    return FACE_IDS.filter((face) => state.kingdoms[face]?.winner === color).length;
+  }
+
+  function renderGameOver(noMoves: boolean): void {
+    if (!isGameOver() && !noMoves) {
+      gameOverEl.hidden = true;
+      return;
+    }
+    gameOverEl.replaceChildren();
+    const card = document.createElement('div');
+    card.className = 'game-over-card';
+    const heading = document.createElement('div');
+    heading.className = 'game-over-title';
+    const sub = document.createElement('div');
+    sub.className = 'game-over-sub';
+    if (state.status === 'WON' && state.winner) {
+      heading.textContent = `${state.winner === 'white' ? 'White' : 'Black'} wins`;
+      sub.textContent = `Kingdoms ${kingdomScore('white')}–${kingdomScore('black')}`;
+    } else if (state.isDraw || state.status === 'DRAW' || noMoves) {
+      heading.textContent = 'Draw';
+      sub.textContent = noMoves
+        ? 'No legal moves left.'
+        : `Kingdoms ${kingdomScore('white')}–${kingdomScore('black')}`;
+    } else {
+      heading.textContent = 'Game over';
+      sub.textContent = `Kingdoms ${kingdomScore('white')}–${kingdomScore('black')}`;
+    }
+    const actions = document.createElement('div');
+    actions.className = 'game-over-actions';
+    const rematch = document.createElement('button');
+    rematch.type = 'button';
+    rematch.className = 'menu-btn menu-btn-primary menu-btn-small';
+    rematch.textContent = 'Rematch';
+    rematch.addEventListener('click', () => {
+      gameOverEl.hidden = true;
+      options.onRematch?.();
+    });
+    const menuBtn = document.createElement('button');
+    menuBtn.type = 'button';
+    menuBtn.className = 'menu-btn menu-btn-small';
+    menuBtn.textContent = 'Main menu';
+    menuBtn.addEventListener('click', () => {
+      gameOverEl.hidden = true;
+      options.onMainMenu?.();
+    });
+    actions.append(rematch, menuBtn);
+    card.append(heading, sub, actions);
+    gameOverEl.append(card);
+    gameOverEl.hidden = false;
+  }
+
+  function renderKingdomOwners(): void {
+    for (const face of FACE_IDS) {
+      const host = faceEl(face);
+      if (!host) continue;
+      const kingdom = state.kingdoms[face];
+      const won = kingdom?.state === 'WON' && kingdom.winner !== null;
+      const whiteWon = won && kingdom.winner === 'white';
+      const blackWon = won && kingdom.winner === 'black';
+      host.classList.toggle('is-won-white', whiteWon);
+      host.classList.toggle('is-won-black', blackWon);
+      for (const tag of host.querySelectorAll('.kingdom-owner-tag')) tag.remove();
+      if (won && kingdom.winner) {
+        const labelEl = host.querySelector('.face-label');
+        if (labelEl) {
+          const tag = document.createElement('span');
+          tag.className = `kingdom-owner-tag ${kingdom.winner}`;
+          tag.textContent = kingdom.winner === 'white' ? 'W' : 'B';
+          labelEl.append(tag);
+        }
+      }
+    }
+  }
+
   function showWinToast(text: string): void {
     winToast.textContent = text;
     winToast.hidden = false;
@@ -146,6 +240,10 @@ export function createGameController(options: {
 
   function scheduleBot(): void {
     cancelBot();
+    if (isGameOver()) {
+      renderTurn();
+      return;
+    }
     if (!bot || state.activePlayer !== bot.color) {
       renderTurn();
       return;
@@ -228,6 +326,11 @@ export function createGameController(options: {
       const col = Number(colRaw);
       const span = document.createElement('span');
       span.className = `piece ${piece.owner}`;
+      const cooldown = cooldownFor(state, piece.id);
+      if (cooldown > 0) {
+        span.classList.add('is-cooldown');
+        span.title = `${cooldown} turn cycle${cooldown === 1 ? '' : 's'} cooldown`;
+      }
       span.textContent = FILLED[piece.type];
       // Centred on the tile (the glyph is centred, so it reads centred from above).
       span.style.left = `${col * 12.5}%`;
@@ -309,7 +412,8 @@ export function createGameController(options: {
 
   function appendLog(piece: Piece, move: Move, captured: boolean): void {
     const item = document.createElement('li');
-    item.textContent = `${FILLED[piece.type]} ${label(move.from)}→${label(move.to)}${captured ? ' ×' : ''}`;
+    const side = piece.owner === 'white' ? 'W' : 'B';
+    item.textContent = `${side} ${FILLED[piece.type]} ${label(move.from)}→${label(move.to)}${captured ? ' ×' : ''}`;
     list.appendChild(item);
   }
 
@@ -331,16 +435,25 @@ export function createGameController(options: {
     if (capturedPiece?.type === 'king') {
       showWinToast('♚ King captured — that kingdom is won!');
     }
-    // Either side running out of legal moves ends the game (draw / stalemate).
-    if (!hasLegalMoves(state, config)) {
-      showWinToast('No legal moves — game over (draw).');
+    renderKingdomOwners();
+    // Game over from the win pipeline, or from a side having no legal moves.
+    if (isGameOver()) {
+      renderGameOver(false);
       cancelBot();
       return;
     }
+    if (!hasLegalMoves(state, config)) {
+      showWinToast('No legal moves — game over (draw).');
+      renderGameOver(true);
+      cancelBot();
+      return;
+    }
+    renderGameOver(false);
     scheduleBot();
   }
 
   function onTap(square: Square): void {
+    if (isGameOver()) return;
     if (bot && state.activePlayer === bot.color) return;
     const move = legalMoves.find((m) => sameSquare(m.to, square));
     if (move) {
@@ -366,9 +479,11 @@ export function createGameController(options: {
   }
 
   renderPieces();
+  renderKingdomOwners();
   renderUnlockCounters();
   highlight();
   renderTurn();
+  renderGameOver(false);
   scheduleBot();
 
   return {
@@ -382,7 +497,9 @@ export function createGameController(options: {
       legalMoves = [];
       list.replaceChildren();
       lastMove = null;
+      gameOverEl.hidden = true;
       renderPieces();
+      renderKingdomOwners();
       renderLastMove();
       renderUnlockCounters();
       highlight();

@@ -514,3 +514,31 @@ body {
 .face.is-last-move {
   box-shadow: 0 0 0 2px rgba(255, 196, 96, 0.8), 0 0 22px rgba(255, 196, 96, 0.35);
 }
+
+/* Kingdom ownership (won point) */
+.face.is-won-white {
+  box-shadow: 0 0 0 2px rgba(240, 248, 255, 0.85), 0 0 24px rgba(240, 248, 255, 0.3);
+}
+
+.face.is-won-black {
+  box-shadow: 0 0 0 2px rgba(255, 186, 90, 0.85), 0 0 24px rgba(255, 186, 90, 0.35);
+}
+
+.kingdom-owner-tag {
+  margin-left: 6px;
+  padding: 0 5px;
+  border-radius: 999px;
+  font-size: 0.78em;
+  font-weight: 700;
+}
+
+.kingdom-owner-tag.white {
+  background: #eef6ff;
+  color: #0a1424;
+}
+
+.kingdom-owner-tag.black {
+  background: #1b2a44;
+  color: #ffd9a0;
+  border: 1px solid rgba(255, 186, 90, 0.7);
+}

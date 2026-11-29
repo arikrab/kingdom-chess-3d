@@ -36,3 +36,4 @@ export { BELT_FACES, BELT_ROWS, BELT_WIDTH, fromBelt, isBeltFace, toBelt, wrapCo
 export type { BeltFace, BeltSquare } from './belt';
 export { generateMoves, hasLegalMoves, isSquareAttacked, knightCubeJumps } from './movegen';
 export type { MoveGenOptions } from './movegen';
+export { resolveAfterMove } from './win';

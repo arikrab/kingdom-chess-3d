@@ -75,6 +75,8 @@ export interface GameState {
   moveHistory: Move[];
   /** Square a pawn may capture onto en passant on the next move. */
   enPassantTarget?: Square;
+  /** True once a 3-3 tie switched into sudden death (game still playing). */
+  tieBreakActive?: boolean;
   winner: PlayerColor | null;
   isDraw: boolean;
   status: GameStatus;

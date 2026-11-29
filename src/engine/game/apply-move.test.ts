@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { applyMove } from './apply-move';
 import { squareKey, withPiece } from './board';
+import { DEFAULT_CONFIG } from './config';
+import { cooldownFor } from './cooldown';
 import { createBlankGameState } from './state';
 import type { GameState, Piece } from './types';
 
@@ -139,5 +141,48 @@ describe('en passant in applyMove', () => {
       crossesFace: false,
     });
     expect(next.enPassantTarget).toEqual({ face: 'north', row: 5, col: 4 });
+  });
+});
+
+describe('win pipeline in applyMove', () => {
+  it('a King capture wins the kingdom and records it before the turn advances', () => {
+    const state = stateWith([
+      [{ face: 'north', row: 0, col: 0 }, whiteRook],
+      [{ face: 'north', row: 0, col: 3 }, { id: 'bk', type: 'king', owner: 'black', originKingdomId: 'north', homeKingdomId: 'north' }],
+      [{ face: 'north', row: 6, col: 6 }, { id: 'bp', type: 'pawn', owner: 'black', originKingdomId: 'south' }],
+    ]);
+    const started = { ...state, turnCycleIndex: 3 };
+
+    const { state: next, captured } = applyMove(
+      started,
+      { pieceId: 'wr', from: { face: 'north', row: 0, col: 0 }, to: { face: 'north', row: 0, col: 3 }, crossesFace: false },
+      DEFAULT_CONFIG,
+    );
+
+    expect(captured?.id).toBe('bk');
+    expect(next.kingdoms.north).toMatchObject({ state: 'WON', winner: 'white' });
+    expect(next.capturedKings).toEqual([
+      { kingPieceId: 'bk', kingOwner: 'black', homeKingdomId: 'north', capturedBy: 'white', atTurnCycle: 3 },
+    ]);
+    // The record uses the pre-advance cycle; White's move does not close one.
+    expect(next.turnCycleIndex).toBe(3);
+    expect(next.activePlayer).toBe('black');
+    // The capturing Rook originates from north and is cooled; the south pawn is not.
+    expect(cooldownFor(next, 'wr')).toBe(5);
+    expect(cooldownFor(next, 'bp')).toBe(0);
+    expect(next.status).toBe('PLAYING');
+  });
+
+  it('draws when the side to move has no legal moves (stalemate)', () => {
+    const state = stateWith([[{ face: 'north', row: 3, col: 0 }, whiteRook]]);
+    const { state: next } = applyMove(
+      state,
+      { pieceId: 'wr', from: { face: 'north', row: 3, col: 0 }, to: { face: 'north', row: 3, col: 3 }, crossesFace: false },
+      DEFAULT_CONFIG,
+    );
+
+    expect(next.status).toBe('DRAW');
+    expect(next.isDraw).toBe(true);
+    expect(next.winner).toBeNull();
   });
 });

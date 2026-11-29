@@ -1,8 +1,10 @@
 import type { Square } from '../types';
 import { getPiece, withPiece, withoutSquare } from './board';
+import { DEFAULT_CONFIG } from './config';
 import type { GameConfig } from './config';
 import { advanceTurn } from './turn';
 import type { GameState, Move, Piece } from './types';
+import { resolveAfterMove } from './win';
 
 export interface MoveOutcome {
   state: GameState;
@@ -16,7 +18,7 @@ export interface MoveOutcome {
  * counter (Lock Rule), record the move, update the en-passant target and
  * advance the turn.
  */
-export function applyMove(state: GameState, move: Move, _config?: GameConfig): MoveOutcome {
+export function applyMove(state: GameState, move: Move, config: GameConfig = DEFAULT_CONFIG): MoveOutcome {
   const piece = getPiece(state.board, move.from);
   if (!piece) {
     throw new Error(`No piece at ${move.from.face}:${move.from.row}:${move.from.col}`);
@@ -104,5 +106,8 @@ export function applyMove(state: GameState, move: Move, _config?: GameConfig): M
     delete next.enPassantTarget;
   }
 
-  return { state: advanceTurn(next), captured };
+  // Win pipeline runs before advanceTurn so capture records use the
+  // pre-advance turn-cycle index.
+  const resolved = resolveAfterMove(next, config, captured);
+  return { state: advanceTurn(resolved), captured };
 }

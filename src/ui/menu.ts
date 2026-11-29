@@ -18,6 +18,7 @@ import {
 } from './preferences';
 import type { Preferences } from './preferences';
 import { isArranging, resetUiOffsets, setArrangeMode } from './arrange';
+import { createRulesScreen } from './rules/rulesScreen';
 
 const STEP_MS = 1500;
 
@@ -76,11 +77,12 @@ export function createMenu(options: {
   const twoPlayerBtn = el('button', 'menu-btn menu-btn-primary', '👥  2 Players (local)');
   const botBtn = el('button', 'menu-btn', '🤖  Play vs Bot');
   const testBtn = el('button', 'menu-btn', '🧪  Test the rules');
+  const rulesBtn = el('button', 'menu-btn', '📖  How to play');
   const settingsBtn = el('button', 'menu-btn', '⚙  Rules & settings');
   const optionsBtn = el('button', 'menu-btn', '🎛  Options & keys');
   const multiBtn = el('button', 'menu-btn', '🌐  Multiplayer (soon)');
   multiBtn.disabled = true;
-  actions.append(twoPlayerBtn, botBtn, testBtn, settingsBtn);
+  actions.append(twoPlayerBtn, botBtn, testBtn, rulesBtn, settingsBtn);
   if (supportsOptionsUi()) actions.append(optionsBtn);
   actions.append(multiBtn);
   start.append(
@@ -200,7 +202,8 @@ export function createMenu(options: {
   const optionsFoot = el('div', 'menu-options-foot');
   const optionsSave = el('button', 'menu-btn menu-btn-primary menu-btn-small', 'Save & apply');
   const optionsReset = el('button', 'menu-btn menu-btn-small', 'Reset to defaults');
-  optionsFoot.append(optionsSave, optionsReset);
+  const optionsRules = el('button', 'menu-btn menu-btn-small', '📖 How to play');
+  optionsFoot.append(optionsSave, optionsReset, optionsRules);
   const optionsNote = el(
     'div',
     'menu-hint',
@@ -208,7 +211,8 @@ export function createMenu(options: {
   );
   optionsScreen.append(optionsHead, optionsPreviewRow, optionsBody, optionsNote, optionsFoot);
 
-  root.append(start, tests, bots, colors, settingsScreen, optionsScreen);
+  const rulesScreen = createRulesScreen({ onBack: showStart, onSettings: showSettings });
+  root.append(start, tests, bots, colors, settingsScreen, optionsScreen, rulesScreen);
 
   // Running-a-test panel (fixed at the bottom so the board stays visible)
   const panel = el('div', 'test-panel');
@@ -493,6 +497,21 @@ export function createMenu(options: {
     setPreviewMode(optionsPreviewInput.checked);
   });
 
+  function showRules(): void {
+    stopTimer();
+    stopCapture();
+    panel.hidden = true;
+    start.hidden = true;
+    tests.hidden = true;
+    bots.hidden = true;
+    colors.hidden = true;
+    settingsScreen.hidden = true;
+    optionsScreen.hidden = true;
+    rulesScreen.hidden = false;
+    root.hidden = false;
+    rulesScreen.querySelector('.menu-rules-body')?.scrollTo({ top: 0 });
+  }
+
   function showOptions(): void {
     stopTimer();
     stopCapture();
@@ -503,6 +522,7 @@ export function createMenu(options: {
     colors.hidden = true;
     settingsScreen.hidden = true;
     optionsScreen.hidden = false;
+    rulesScreen.hidden = true;
     root.hidden = false;
     setPreviewMode(false);
     setArrangeMode(false);
@@ -513,6 +533,8 @@ export function createMenu(options: {
   }
 
   optionsBtn.addEventListener('click', showOptions);
+  optionsRules.addEventListener('click', showRules);
+  rulesBtn.addEventListener('click', showRules);
   optionsBack.addEventListener('click', () => {
     stopCapture();
     setPreviewMode(false);
@@ -679,6 +701,7 @@ export function createMenu(options: {
     root.hidden = false;
     settingsScreen.hidden = true;
     optionsScreen.hidden = true;
+    rulesScreen.hidden = true;
   }
 
   function showTests(): void {
@@ -691,6 +714,7 @@ export function createMenu(options: {
     root.hidden = false;
     settingsScreen.hidden = true;
     optionsScreen.hidden = true;
+    rulesScreen.hidden = true;
   }
 
   function showBots(): void {
@@ -703,6 +727,7 @@ export function createMenu(options: {
     root.hidden = false;
     settingsScreen.hidden = true;
     optionsScreen.hidden = true;
+    rulesScreen.hidden = true;
   }
 
   function showColors(difficulty: BotDifficulty): void {
@@ -714,6 +739,7 @@ export function createMenu(options: {
     bots.hidden = true;
     settingsScreen.hidden = true;
     optionsScreen.hidden = true;
+    rulesScreen.hidden = true;
     colors.hidden = false;
     root.hidden = false;
   }
@@ -727,6 +753,7 @@ export function createMenu(options: {
     colors.hidden = true;
     settingsScreen.hidden = false;
     optionsScreen.hidden = true;
+    rulesScreen.hidden = true;
     root.hidden = false;
     renderSettingsForm();
   }

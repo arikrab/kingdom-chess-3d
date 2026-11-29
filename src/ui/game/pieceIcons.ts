@@ -55,6 +55,11 @@ const ICONS: Record<PieceType, string> = {
   knight: KNIGHT,
 };
 
+/** Raw inner markup for a piece icon (for embedding inside other SVGs). */
+export function pieceIconBody(type: PieceType): string {
+  return ICONS[type];
+}
+
 /** Inline SVG for a piece type (safe: built from constants only). */
 export function pieceIconSvg(type: PieceType): string {
   return `<svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true" focusable="false" preserveAspectRatio="xMidYMid meet">${ICONS[type]}</svg>`;

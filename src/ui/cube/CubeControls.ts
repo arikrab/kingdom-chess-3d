@@ -149,6 +149,18 @@ function mat3Apply(m: Mat3, v: Vec3): Vec3 {
   };
 }
 
+function mat3Transpose(m: Mat3): Mat3 {
+  return [m[0], m[3], m[6], m[1], m[4], m[7], m[2], m[5], m[8]];
+}
+
+function mat3Det(m: Mat3): number {
+  return (
+    m[0] * (m[4] * m[8] - m[5] * m[7]) -
+    m[1] * (m[3] * m[8] - m[5] * m[6]) +
+    m[2] * (m[3] * m[7] - m[4] * m[6])
+  );
+}
+
 /** Serialize a 3×3 rotation (+ uniform scale) as a CSS `matrix3d` string. */
 function mat3ToCss(m: Mat3, scale: number): string {
   const [a, b, c, d, e, f, g, h, i] = m;
@@ -177,28 +189,73 @@ function frontFaceId(orientation: Mat3): FaceId {
 }
 
 /** Faces currently pointing at the viewer, strongest first (used for badges). */
-function visibleFaces(orientation: Mat3): FaceId[] {
-  return [...FACE_IDS]
-    .map((face) => ({ face, z: mat3Apply(orientation, CSS_FACE_NORMALS[face]).z }))
-    .filter((entry) => entry.z > 0.15)
-    .sort((a, b) => b.z - a.z)
-    .map((entry) => entry.face);
+/**
+ * The home view's three face normals. Every corner view is built by rotating a
+ * corner's three face normals onto these three directions, so each corner view
+ * is a fixed matrix that always shows exactly its three kingdoms in the same
+ * arrangement as the home view (top face up, the two belt faces below).
+ */
+const HOME_NORMALS = {
+  top: mat3Apply(HOME_ORIENTATION, CSS_FACE_NORMALS.top),
+  north: mat3Apply(HOME_ORIENTATION, CSS_FACE_NORMALS.north),
+  east: mat3Apply(HOME_ORIENTATION, CSS_FACE_NORMALS.east),
+};
+
+/** The 8 cube corners: an up face (Top/Bottom) plus two adjacent belt faces. */
+const CORNER_DEFS = [
+  { up: 'top', a: 'north', b: 'east' },
+  { up: 'top', a: 'east', b: 'south' },
+  { up: 'top', a: 'south', b: 'west' },
+  { up: 'top', a: 'west', b: 'north' },
+  { up: 'bottom', a: 'north', b: 'east' },
+  { up: 'bottom', a: 'east', b: 'south' },
+  { up: 'bottom', a: 'south', b: 'west' },
+  { up: 'bottom', a: 'west', b: 'north' },
+] as const satisfies readonly { up: FaceId; a: FaceId; b: FaceId }[];
+
+/** Fixed rotation that maps a corner's three normals onto the home directions. */
+function frameRotation(up: FaceId, a: FaceId, b: FaceId): Mat3 {
+  const nUp = CSS_FACE_NORMALS[up];
+  const nA = CSS_FACE_NORMALS[a];
+  const nB = CSS_FACE_NORMALS[b];
+  const local: Mat3 = [nUp.x, nA.x, nB.x, nUp.y, nA.y, nB.y, nUp.z, nA.z, nB.z];
+  const target: Mat3 = [
+    HOME_NORMALS.top.x,
+    HOME_NORMALS.north.x,
+    HOME_NORMALS.east.x,
+    HOME_NORMALS.top.y,
+    HOME_NORMALS.north.y,
+    HOME_NORMALS.east.y,
+    HOME_NORMALS.top.z,
+    HOME_NORMALS.north.z,
+    HOME_NORMALS.east.z,
+  ];
+  return mat3Mul(target, mat3Transpose(local));
 }
 
-/**
- * One of the 8 multi-kingdom "corner" views: tilt the home view by +/-22° and
- * yaw in 90° steps so each corner of the cube is shown (3 kingdoms at once).
- */
-function cornerView(index: number): { orientation: Mat3; label: string; title: string } {
-  const upper = index < 4;
-  const yaw = -36 + 90 * (index % 4);
-  const pitch = upper ? -22 : 22;
-  const orientationVal = mat3FromEulerCss(pitch, yaw);
-  const faces = visibleFaces(orientationVal);
-  const label = faces.map((face) => FACE_LABELS[face].slice(0, 1)).join('·');
-  const title = faces.map((face) => FACE_LABELS[face]).join(' + ');
-  return { orientation: orientationVal, label, title };
+function cornerViewDef(index: number): {
+  orientation: Mat3;
+  label: string;
+  title: string;
+  corner: Vec3;
+} {
+  const def = CORNER_DEFS[index];
+  if (!def) throw new Error(`Unknown corner index ${index}`);
+  let orientation = frameRotation(def.up, def.a, def.b);
+  // Mirror-free: if the assignment is left-handed, swap the two belt faces.
+  if (mat3Det(orientation) < 0) orientation = frameRotation(def.up, def.b, def.a);
+  const nUp = CSS_FACE_NORMALS[def.up];
+  const nA = CSS_FACE_NORMALS[def.a];
+  const nB = CSS_FACE_NORMALS[def.b];
+  return {
+    orientation,
+    label: [def.a, def.b, def.up].map((face) => FACE_LABELS[face].slice(0, 1)).join('·'),
+    title: [def.a, def.b, def.up].map((face) => FACE_LABELS[face]).join(' + '),
+    corner: { x: nUp.x + nA.x + nB.x, y: nUp.y + nA.y + nB.y, z: nUp.z + nA.z + nB.z },
+  };
 }
+
+const CORNER_VIEWS = CORNER_DEFS.map((_, index) => cornerViewDef(index));
 
 function topFaceId(orientation: Mat3): FaceId {
   let best: FaceId = 'top';
@@ -339,23 +396,13 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
   const cornerNav = document.createElement('div');
   cornerNav.className = 'corner-nav';
   const cornerButtons: { btn: HTMLButtonElement; corner: Vec3 }[] = [];
-  for (let index = 0; index < 8; index += 1) {
-    const view = cornerView(index);
+  for (const view of CORNER_VIEWS) {
     const btn = makeButton(view.label);
     btn.classList.add('corner-btn');
     btn.title = `View ${view.title}`;
     btn.addEventListener('click', () => setCornerView(view.orientation));
     cornerNav.appendChild(btn);
-    let cx = 0;
-    let cy = 0;
-    let cz = 0;
-    for (const face of visibleFaces(view.orientation)) {
-      const normal = CSS_FACE_NORMALS[face];
-      cx += normal.x;
-      cy += normal.y;
-      cz += normal.z;
-    }
-    cornerButtons.push({ btn, corner: { x: cx, y: cy, z: cz } });
+    cornerButtons.push({ btn, corner: view.corner });
   }
 
   const hint = document.createElement('div');
@@ -464,12 +511,24 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
   }
 
   // ---- transform ----
+  /** Keep glyphs upright: roll each face 180° when its local "up" points down. */
+  function updatePieceRolls(): void {
+    for (const [faceId, el] of faceElements) {
+      const snap = SNAP_ROTATIONS[faceId];
+      const faceRotation = mat3FromEulerCss(snap.rotateX, -snap.rotateY);
+      const total = mat3Mul(orientation, faceRotation);
+      const up = mat3Apply(total, { x: 0, y: -1, z: 0 });
+      el.style.setProperty('--piece-roll', up.y > 0 ? '180deg' : '0deg');
+    }
+  }
+
   function applyOrientation(animate: boolean, durationMs = 300): void {
     cube.style.transition = animate
       ? `transform ${durationMs}ms cubic-bezier(0.22, 0.85, 0.2, 1)`
       : 'none';
     cube.style.transform = mat3ToCss(orientation, zoom);
     cube.classList.toggle('is-flipped', flipped);
+    updatePieceRolls();
     updateStatus();
     layoutCornerButtons();
     if (animate) followLayout(durationMs);

@@ -11,15 +11,15 @@
   pointer-events: none;
   user-select: none;
   z-index: 2;
-  /* Lies flat on the kingdom (bottom parallel to the board) and rotates with
-     it; the small tilt-driven lift slides as the angle changes. */
+  /* Lies flat on the kingdom; the per-face roll keeps it upright for the
+     current viewing angle (never upside down). */
   transform: translateZ(calc(2px + var(--piece-rise, 0px)))
     translate(var(--piece-dx, 0%), var(--piece-dy, 0%))
-    rotate(var(--piece-tilt, 0deg))
     rotate(var(--piece-roll, 0deg))
+    rotate(var(--piece-tilt, 0deg))
     scale(var(--piece-scale, 1));
   opacity: var(--piece-opacity, 1);
-  transition: transform 0.5s cubic-bezier(0.34, 1.3, 0.5, 1), opacity 0.3s ease-out;
+  transition: opacity 0.3s ease-out;
 }
 .piece.white {
   color: #f4f8ff;
@@ -391,8 +391,3 @@
   border-color: rgba(255, 120, 120, 0.75);
 }
 
-/* When the board is flipped for Black, counter-rotate the glyphs so they still
-   read upright (the board itself stays flipped with Black's pieces at your end). */
-.cube.is-flipped .piece {
-  --piece-roll: 180deg;
-}

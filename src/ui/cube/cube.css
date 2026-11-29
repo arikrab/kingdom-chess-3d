@@ -151,22 +151,22 @@ body {
 .coord-top {
   top: 2px;
   left: 50%;
-  transform: translateX(-50%);
+  transform: translateX(-50%) rotate(var(--piece-roll, 0deg));
 }
 .coord-bottom {
   bottom: 2px;
   left: 50%;
-  transform: translateX(-50%);
+  transform: translateX(-50%) rotate(var(--piece-roll, 0deg));
 }
 .coord-left {
   left: 3px;
   top: 50%;
-  transform: translateY(-50%);
+  transform: translateY(-50%) rotate(var(--piece-roll, 0deg));
 }
 .coord-right {
   right: 3px;
   top: 50%;
-  transform: translateY(-50%);
+  transform: translateY(-50%) rotate(var(--piece-roll, 0deg));
 }
 .board-square.light .coord {
   color: rgba(30, 42, 66, 0.5);
@@ -737,16 +737,6 @@ body {
 }
 
 /* Flipped (Black) view: keep the coordinate notation and labels readable. */
-.cube.is-flipped .coord-top,
-.cube.is-flipped .coord-bottom {
-  transform: translateX(-50%) rotate(180deg);
-}
-
-.cube.is-flipped .coord-left,
-.cube.is-flipped .coord-right {
-  transform: translateY(-50%) rotate(180deg);
-}
-
 .cube.is-flipped .face-label {
   top: auto;
   bottom: 8px;

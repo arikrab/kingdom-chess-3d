@@ -65,9 +65,9 @@ function bestCaptureValue(state: GameState, config: GameConfig, byPlayer: Player
   return best;
 }
 
-function randomPick<T>(items: readonly T[]): T | undefined {
+function randomPick<T>(items: readonly T[], random: () => number): T | undefined {
   if (items.length === 0) return undefined;
-  return items[Math.floor(Math.random() * items.length)];
+  return items[Math.floor(random() * items.length)];
 }
 
 /**
@@ -78,15 +78,19 @@ function randomPick<T>(items: readonly T[]): T | undefined {
  * - hard:    material + "don't hang the moved piece" on the best captures
  * - extreme: 2-ply: material, plus subtract the opponent's best immediate
  *            capture, evaluated on a wider candidate set
+ *
+ * `random` is injectable so callers (the self-play harness, tests) can make the
+ * bot fully deterministic from a seeded RNG.
  */
 export function chooseBotMove(
   state: GameState,
   config: GameConfig,
   difficulty: BotDifficulty,
+  random: () => number = Math.random,
 ): Move | null {
   const moves = collectMoves(state, config);
   if (moves.length === 0) return null;
-  if (difficulty === 'easy') return randomPick(moves) ?? null;
+  if (difficulty === 'easy') return randomPick(moves, random) ?? null;
 
   const scored = moves.map((move) => {
     const target = state.board[squareKey(move.to)];
@@ -100,7 +104,7 @@ export function chooseBotMove(
     const best = scored[0];
     if (!best) return null;
     const topTier = scored.filter((candidate) => candidate.cheap === best.cheap);
-    return (randomPick(topTier) ?? best).move;
+    return (randomPick(topTier, random) ?? best).move;
   }
 
   scored.sort((a, b) => b.cheap - a.cheap);
@@ -123,7 +127,7 @@ export function chooseBotMove(
     } else {
       score -= bestCaptureValue(after, config, opponent) * 0.85;
       score += candidate.capture * 0.5;
-      score += Math.random() * 0.02;
+      score += random() * 0.02;
     }
     if (score > bestScore) {
       bestScore = score;

@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.engine.json --noEmit",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "selfplay": "vitest run src/engine/ai/selfplay.test.ts"
   },
   "devDependencies": {
     "typescript": "^7.0.2",

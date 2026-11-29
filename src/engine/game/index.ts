@@ -18,6 +18,7 @@ export { getPiece, parseSquareKey, squareKey, withPiece, withoutSquare } from '.
 export { advanceTurn, otherPlayer } from './turn';
 export { GAME_STATE_VERSION, deserializeGameState, serializeGameState } from './serialize';
 export { createBlankGameState, createBlankKingdoms } from './state';
+export { createStandardSetup } from './setup';
 export {
   canCrossBoundary,
   canEnterTopBottom,

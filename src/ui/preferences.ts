@@ -11,6 +11,12 @@ export interface Preferences {
   cornerScale: number;
   /** Order of the six plane buttons. */
   planeOrder: FaceId[];
+  /** Multi-kingdom button labels: short (`N·E·T`) or full (`North + East + Top`). */
+  cornerLabels: 'short' | 'full';
+  /** Whether the multi-kingdom buttons track the cube or sit where you drag them. */
+  cornerLayout: 'cube' | 'free';
+  /** Free-layout positions, as viewport fractions keyed by button index. */
+  cornerPositions: Record<string, { x: number; y: number }>;
 }
 
 const STORAGE_KEY = 'kingdoms.preferences.v1';
@@ -62,11 +68,26 @@ export const DEFAULT_BINDINGS: Readonly<Record<string, string>> = {
   home: '0',
 };
 
+/** Default free-arrangement: two columns flanking the cube. */
+export const DEFAULT_CORNER_POSITIONS: Readonly<Record<string, { x: number; y: number }>> = {
+  '0': { x: 0.13, y: 0.3 },
+  '1': { x: 0.13, y: 0.44 },
+  '2': { x: 0.13, y: 0.58 },
+  '3': { x: 0.13, y: 0.72 },
+  '4': { x: 0.87, y: 0.3 },
+  '5': { x: 0.87, y: 0.44 },
+  '6': { x: 0.87, y: 0.58 },
+  '7': { x: 0.87, y: 0.72 },
+};
+
 export const DEFAULT_PREFERENCES: Preferences = {
   bindings: { ...DEFAULT_BINDINGS },
   arrowScale: 1,
   cornerScale: 1,
   planeOrder: [...FACE_IDS],
+  cornerLabels: 'short',
+  cornerLayout: 'cube',
+  cornerPositions: { ...DEFAULT_CORNER_POSITIONS },
 };
 
 function clampNumber(value: unknown, min: number, max: number, fallback: number): number {
@@ -125,11 +146,27 @@ export function sanitizePreferences(raw: unknown): Preferences {
   for (const face of FACE_IDS) {
     if (!planeOrder.includes(face)) planeOrder.push(face);
   }
+  const cornerPositions: Record<string, { x: number; y: number }> = {};
+  const rawPositions = (source.cornerPositions !== null && typeof source.cornerPositions === 'object'
+    ? source.cornerPositions
+    : {}) as Record<string, unknown>;
+  for (const [key, value] of Object.entries(DEFAULT_CORNER_POSITIONS)) {
+    const entry = (rawPositions[key] !== null && typeof rawPositions[key] === 'object'
+      ? rawPositions[key]
+      : value) as Record<string, unknown>;
+    cornerPositions[key] = {
+      x: clampNumber(entry.x, 0.02, 0.98, value.x),
+      y: clampNumber(entry.y, 0.02, 0.98, value.y),
+    };
+  }
   return {
     bindings,
     arrowScale: clampNumber(source.arrowScale, 0.6, 1.6, DEFAULT_PREFERENCES.arrowScale),
     cornerScale: clampNumber(source.cornerScale, 0.7, 1.5, DEFAULT_PREFERENCES.cornerScale),
     planeOrder,
+    cornerLabels: source.cornerLabels === 'full' ? 'full' : 'short',
+    cornerLayout: source.cornerLayout === 'free' ? 'free' : 'cube',
+    cornerPositions,
   };
 }
 

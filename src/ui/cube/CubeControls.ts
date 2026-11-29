@@ -4,6 +4,7 @@ import {
   comboFromEvent,
   describeCombo,
   loadPreferences,
+  savePreferences,
   supportsOptionsUi,
 } from '../preferences';
 import type { Preferences } from '../preferences';
@@ -437,11 +438,43 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
     const btn = makeButton(view.label);
     btn.classList.add('corner-btn');
     btn.title = `View ${view.title} (${CORNER_HOTKEY_LABELS[index] ?? ''})`;
-    // Fire on press so a button that is still settling cannot swallow the tap.
     btn.addEventListener('pointerdown', (event) => {
       event.preventDefault();
       event.stopPropagation();
-      setCornerViewByIndex(index);
+      // Fixed-to-cube: press activates immediately (settling can't swallow it).
+      if (preferences.cornerLayout !== 'free') {
+        setCornerViewByIndex(index);
+        return;
+      }
+      // Free layout: drag to move, tap to activate.
+      const startX = event.clientX;
+      const startY = event.clientY;
+      const rect = btn.getBoundingClientRect();
+      const startLeft = rect.left + rect.width / 2;
+      const startTop = rect.top + rect.height / 2;
+      let moved = false;
+      btn.setPointerCapture(event.pointerId);
+      const onMove = (moveEvent: PointerEvent): void => {
+        const dx = moveEvent.clientX - startX;
+        const dy = moveEvent.clientY - startY;
+        if (!moved && Math.hypot(dx, dy) < 6) return;
+        moved = true;
+        const x = Math.min(0.98, Math.max(0.02, (startLeft + dx) / window.innerWidth));
+        const y = Math.min(0.98, Math.max(0.02, (startTop + dy) / window.innerHeight));
+        btn.style.left = `${x * window.innerWidth}px`;
+        btn.style.top = `${y * window.innerHeight}px`;
+        preferences.cornerPositions[String(index)] = { x, y };
+      };
+      const finish = (): void => {
+        btn.removeEventListener('pointermove', onMove);
+        btn.removeEventListener('pointerup', finish);
+        btn.removeEventListener('pointercancel', finish);
+        if (moved) savePreferences(preferences);
+        else setCornerViewByIndex(index);
+      };
+      btn.addEventListener('pointermove', onMove);
+      btn.addEventListener('pointerup', finish);
+      btn.addEventListener('pointercancel', finish);
     });
     cornerNav.appendChild(btn);
     cornerButtons.push({ btn, corner: view.corner });
@@ -510,7 +543,20 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
    * right edges. A corner goes to the side of the screen it projects on, and
    * the buttons spread down that edge, so they drift / swap sides with the cube.
    */
+  function applyCornerPositions(): void {
+    cornerButtons.forEach((entry, index) => {
+      const pos = preferences.cornerPositions[String(index)];
+      if (!pos) return;
+      entry.btn.style.left = `${pos.x * window.innerWidth}px`;
+      entry.btn.style.top = `${pos.y * window.innerHeight}px`;
+    });
+  }
+
   function layoutCornerButtons(): void {
+    if (preferences.cornerLayout === 'free') {
+      applyCornerPositions();
+      return;
+    }
     const frame = projectionFrame();
     const project = (local: Vec3): { x: number; y: number } => {
       let x = local.x;
@@ -623,8 +669,15 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
       .filter((btn): btn is HTMLButtonElement => btn !== undefined);
     for (const btn of ordered) faceRow.appendChild(btn);
     faceRow.appendChild(homeButton);
+    cornerButtons.forEach((entry, index) => {
+      const view = CORNER_VIEWS[index];
+      if (!view) return;
+      entry.btn.textContent = next.cornerLabels === 'full' ? view.title : view.label;
+      entry.btn.title = `View ${view.title} (${CORNER_HOTKEY_LABELS[index] ?? ''})`;
+    });
     updateHint();
-    layoutCornerButtons();
+    if (next.cornerLayout === 'free') applyCornerPositions();
+    else layoutCornerButtons();
   }
 
   // ---- transform ----
@@ -996,6 +1049,11 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
   window.addEventListener('pointercancel', onPointerUp);
   scene.addEventListener('wheel', onWheel, { passive: false });
   window.addEventListener('keydown', onKeyDown);
+  const onWindowResize = (): void => {
+    if (preferences.cornerLayout === 'free') applyCornerPositions();
+    else layoutCornerButtons();
+  };
+  window.addEventListener('resize', onWindowResize);
 
   // Green edge arrows: always visible, one tap jumps to the kingdom beyond.
   for (const [face, el] of faceElements) {
@@ -1025,6 +1083,7 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
       window.removeEventListener('pointercancel', onPointerUp);
       scene.removeEventListener('wheel', onWheel);
       window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('resize', onWindowResize);
     },
   };
 }

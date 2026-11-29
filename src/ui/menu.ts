@@ -8,9 +8,11 @@ import type { GameSettings } from './settings';
 import {
   ACTION_LABELS,
   CORNER_ACTIONS,
+  DEFAULT_CORNER_POSITIONS,
   DEFAULT_PREFERENCES,
   comboFromEvent,
   describeCombo,
+  loadPreferences,
   savePreferences,
   supportsOptionsUi,
 } from './preferences';
@@ -235,6 +237,11 @@ export function createMenu(options: {
     arrowScale: prefs.arrowScale,
     cornerScale: prefs.cornerScale,
     planeOrder: [...prefs.planeOrder],
+    cornerLabels: prefs.cornerLabels,
+    cornerLayout: prefs.cornerLayout,
+    cornerPositions: Object.fromEntries(
+      Object.entries(prefs.cornerPositions).map(([key, value]) => [key, { ...value }]),
+    ),
   });
   let savedPreferences = clonePreferences(options.initialPreferences);
   let draftPreferences = clonePreferences(options.initialPreferences);
@@ -348,6 +355,73 @@ export function createMenu(options: {
       draftPreferences.cornerScale = value;
     });
 
+    optionsBody.append(section('Corner view buttons'));
+    const selectRow = (
+      label: string,
+      value: string,
+      choices: ReadonlyArray<readonly [string, string]>,
+      onChange: (value: string) => void,
+    ): void => {
+      const row = el('div', 'menu-bind-row');
+      row.append(el('div', 'menu-bind-label', label));
+      const select = document.createElement('select');
+      select.className = 'menu-input menu-select';
+      for (const [choiceValue, choiceText] of choices) {
+        const option = document.createElement('option');
+        option.value = choiceValue;
+        option.textContent = choiceText;
+        select.append(option);
+      }
+      select.value = value;
+      select.addEventListener('change', () => {
+        onChange(select.value);
+        applyDraft();
+      });
+      row.append(select);
+      optionsBody.append(row);
+    };
+    selectRow(
+      'Labels',
+      draftPreferences.cornerLabels,
+      [
+        ['short', 'Short (N·E·T)'],
+        ['full', 'Full names (North + East + Top)'],
+      ],
+      (value) => {
+        draftPreferences.cornerLabels = value === 'full' ? 'full' : 'short';
+      },
+    );
+    selectRow(
+      'Placement',
+      draftPreferences.cornerLayout,
+      [
+        ['cube', 'Fixed to the cube'],
+        ['free', 'Free — drag to arrange'],
+      ],
+      (value) => {
+        draftPreferences.cornerLayout = value === 'free' ? 'free' : 'cube';
+      },
+    );
+    const resetRow = el('div', 'menu-bind-row');
+    resetRow.append(el('div', 'menu-bind-label', 'Free positions'));
+    const resetPositions = el('button', 'menu-btn menu-btn-small', 'Reset positions');
+    resetPositions.addEventListener('click', () => {
+      draftPreferences.cornerPositions = Object.fromEntries(
+        Object.entries(DEFAULT_CORNER_POSITIONS).map(([key, value]) => [key, { ...value }]),
+      );
+      applyDraft();
+      renderOptions();
+    });
+    resetRow.append(resetPositions);
+    optionsBody.append(resetRow);
+    optionsBody.append(
+      el(
+        'div',
+        'menu-hint',
+        'In free mode, drag any corner-view button to move it — positions save automatically, and the buttons stop following the cube.',
+      ),
+    );
+
     optionsBody.append(section('Plane button order'));
     const movePlane = (from: number, to: number): void => {
       if (to < 0 || to >= draftPreferences.planeOrder.length) return;
@@ -398,6 +472,8 @@ export function createMenu(options: {
     optionsScreen.hidden = false;
     root.hidden = false;
     setPreviewMode(false);
+    // Pick up positions the player dragged into place while playing.
+    savedPreferences = clonePreferences(loadPreferences());
     draftPreferences = clonePreferences(savedPreferences);
     renderOptions();
   }

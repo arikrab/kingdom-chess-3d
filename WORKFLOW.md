@@ -165,6 +165,8 @@ and removal of the ±90° pitch limit.
 | 49 | `refactor(engine): config-driven Top/Bottom entry rules (thresholds + toggles, defaults preserved) + 13 tests` | tsc + vitest | [x] |
 | 50 | `feat(engine): standard setup in engine + seeded bot RNG + self-play conformance harness (npm run selfplay)` | tsc + vitest + selfplay | [x] |
 | 51 | `feat(ui): 4-kingdom win scenario + test-mode overlay suppression` | tsc + vitest + CDP | [x] |
+| 52 | `feat(engine): isLegalMove validateMove for untrusted/network moves + describeMove notation (+tests)` | tsc + vitest | [x] |
+| 53 | `feat(ui): Rules & settings screen (persisted, applies live) + turn-numbered notation move log` | tsc + vitest + CDP | [x] |
 
 ---
 
@@ -221,6 +223,7 @@ and removal of the ±90° pitch limit.
 | v0.47 | Win pipeline: King capture wins its kingdom point + CapturedKingRecord + 5-cycle cooldown (guest Pawn/King exception); first to 4 of 6 wins; 3-3 tie-break DRAW / SUDDEN_DEATH_FIRST_KING / SUDDEN_DEATH_ALL_KINGS with 0-Kings immediate loss; stalemate = draw; `GAME_STATE_VERSION` 2 + `tieBreakActive`. 132 tests | rule conformance |
 | v0.48 | Config-driven entry rules: `knightEdgeUnlockBoardMoves`, `knightEdgeUnlockTotalPlies`, `sameSideEntryUntilUnlock`, `backwardCaptureLock` (defaults preserve 14/80 + same-side + lock behaviour) + 13 override tests (150 tests) | rules config |
 | v0.49 | Self-play conformance: setup moved into the engine (`createStandardSetup`, 192 pieces/12 Kings), seeded bot RNG, `npm run selfplay` harness checking per-ply invariants + entry/exit + cooldown + win consistency. Reports: easy 60 plies/1 cap, medium 50/27 (1 kingdom each), hard 40/0, extreme 40/7 — **0 violations each**, deterministic. UI: game-over overlay (winner/draw + kingdom score + rematch), kingdom-ownership marks, cooldown dimming, 4-kingdom win test scenario. 152 tests | user: play against yourself & check all rules |
+| v0.50 | Recommendations implemented: `validateMove`/`isLegalMove` (rejects missing piece, wrong owner/piece-id, illegal target, missing castling/en-passant flags, missing/invalid promotion, game-over); `describeMove` notation (`0-0`, `×`, `e.p.`, `=Q`) + turn-numbered log; persisted **Rules & settings** screen (lock rule, 3-3 tie-break, cooldown cycles/apply, knight unlock thresholds, same-side entry, backward lock) applying live to the game and the unlock badge. 168 tests, selfplay 4/4 clean | user: implement the recommendations |
 
 **Design decisions (changelog):**
 - **2D boards on a CSS 3D cube, not WebGL/Three.js** — portability (Capacitor/

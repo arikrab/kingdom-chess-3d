@@ -3,6 +3,8 @@ import type { BotDifficulty, FaceId, GameConfig } from '../engine';
 import type { GameController } from './game/GameController';
 import { TEST_SCENARIOS } from './game/testScenarios';
 import type { TestScenario } from './game/testScenarios';
+import { buildConfig, sanitizeSettings } from './settings';
+import type { GameSettings } from './settings';
 
 const STEP_MS = 1500;
 
@@ -37,8 +39,12 @@ export function createMenu(options: {
   resetView: () => void;
   setFlip: (flip: boolean) => void;
   newGame: () => void;
+  initialSettings: GameSettings;
+  applySettings: (settings: GameSettings) => void;
 }): MenuHandle {
   const { game, config, snapTo, resetView, setFlip, newGame } = options;
+  let activeConfig: GameConfig = config;
+  let currentSettings: GameSettings = { ...options.initialSettings };
 
   const root = el('div', 'menu');
   root.hidden = true;
@@ -53,9 +59,10 @@ export function createMenu(options: {
   const twoPlayerBtn = el('button', 'menu-btn menu-btn-primary', '👥  2 Players (local)');
   const botBtn = el('button', 'menu-btn', '🤖  Play vs Bot');
   const testBtn = el('button', 'menu-btn', '🧪  Test the rules');
+  const settingsBtn = el('button', 'menu-btn', '⚙  Rules & settings');
   const multiBtn = el('button', 'menu-btn', '🌐  Multiplayer (soon)');
   multiBtn.disabled = true;
-  actions.append(twoPlayerBtn, botBtn, testBtn, multiBtn);
+  actions.append(twoPlayerBtn, botBtn, testBtn, settingsBtn, multiBtn);
   start.append(
     actions,
     el('div', 'menu-hint', 'Hot-seat: both players share this computer. Rule tests auto-play one move every 1.5s — stop any time.'),
@@ -138,7 +145,23 @@ export function createMenu(options: {
     colorsList.append(card);
   }
   colors.append(colorsHead, colorsList);
-  root.append(start, tests, bots, colors);
+
+  // Rules & settings screen
+  const settingsScreen = el('div', 'menu-screen menu-settings');
+  const settingsHead = el('div', 'menu-tests-head');
+  const settingsBack = el('button', 'menu-back', '← Back');
+  const settingsTitle = el('div', 'menu-tests-title', 'Rules & settings');
+  settingsHead.append(settingsBack, settingsTitle);
+  const settingsBody = el('div', 'menu-settings-body');
+  const settingsNote = el(
+    'div',
+    'menu-hint',
+    'Applies to the next game and is saved on this device. Defaults match the shipped rules.',
+  );
+  const settingsSave = el('button', 'menu-btn menu-btn-primary menu-btn-small', 'Save settings');
+  settingsScreen.append(settingsHead, settingsBody, settingsNote, settingsSave);
+
+  root.append(start, tests, bots, colors, settingsScreen);
 
   // Running-a-test panel (fixed at the bottom so the board stays visible)
   const panel = el('div', 'test-panel');
@@ -162,6 +185,136 @@ export function createMenu(options: {
     }
   }
 
+  function renderSettingsForm(): void {
+    settingsBody.replaceChildren();
+
+    const checkboxRow = (labelText: string, value: boolean, hint: string) => {
+      const row = el('div', 'menu-field');
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.className = 'menu-checkbox';
+      cb.checked = value;
+      const control = el('div', 'menu-field-control');
+      control.append(cb);
+      row.append(el('div', 'menu-field-label', labelText), control, el('div', 'menu-field-hint', hint));
+      return { row, cb };
+    };
+    const numberRow = (labelText: string, value: number, min: number, max: number, hint: string) => {
+      const row = el('div', 'menu-field');
+      const input = document.createElement('input');
+      input.type = 'number';
+      input.className = 'menu-input';
+      input.min = String(min);
+      input.max = String(max);
+      input.value = String(value);
+      const control = el('div', 'menu-field-control');
+      control.append(input);
+      row.append(el('div', 'menu-field-label', labelText), control, el('div', 'menu-field-hint', hint));
+      return { row, input };
+    };
+    const selectRow = (
+      labelText: string,
+      value: string,
+      choices: ReadonlyArray<readonly [string, string]>,
+      hint: string,
+    ) => {
+      const row = el('div', 'menu-field');
+      const select = document.createElement('select');
+      select.className = 'menu-input menu-select';
+      for (const [valueId, text] of choices) {
+        const option = document.createElement('option');
+        option.value = valueId;
+        option.textContent = text;
+        select.append(option);
+      }
+      select.value = value;
+      const control = el('div', 'menu-field-control');
+      control.append(select);
+      row.append(el('div', 'menu-field-label', labelText), control, el('div', 'menu-field-hint', hint));
+      return { row, select };
+    };
+
+    const lock = checkboxRow(
+      'Lock Rule',
+      currentSettings.lockRuleEnabled,
+      'A kingdom must see at least one move before pieces may cross its border.',
+    );
+    const tie = selectRow(
+      '3-3 tie-break',
+      currentSettings.tieBreakerMode,
+      [
+        ['DRAW', 'Draw'],
+        ['SUDDEN_DEATH_FIRST_KING', 'Sudden death — first King'],
+        ['SUDDEN_DEATH_ALL_KINGS', 'Sudden death — all Kings'],
+      ],
+      'Only used when the kingdom score reaches 3-3.',
+    );
+    const cooldown = numberRow(
+      'Cooldown cycles',
+      currentSettings.cooldownCycles,
+      0,
+      20,
+      'Full turn cycles a won kingdom’s pieces are frozen (default 5).',
+    );
+    const cooldownApplies = checkboxRow(
+      'Apply post-win cooldown',
+      currentSettings.cooldownAppliesToPieces,
+      'Uncheck to disable the cooldown entirely.',
+    );
+    const boardMoves = numberRow(
+      'Knight edge unlock — board moves',
+      currentSettings.knightEdgeUnlockBoardMoves,
+      0,
+      100,
+      'Moves in a Top/Bottom kingdom needed to unlock its edge ranks (default 14).',
+    );
+    const totalPlies = numberRow(
+      'Knight edge unlock — total plies',
+      currentSettings.knightEdgeUnlockTotalPlies,
+      0,
+      400,
+      'Global ply count that also unlocks the edge ranks (default 80).',
+    );
+    const sameSide = checkboxRow(
+      'Same-colour-side entry until unlock',
+      currentSettings.sameSideEntryUntilUnlock,
+      'Before the unlock, pieces enter/exit Top/Bottom only on their own starting side.',
+    );
+    const backward = checkboxRow(
+      'Backward-capture lock',
+      currentSettings.backwardCaptureLock,
+      'No capturing out of Top/Bottom onto the belt until both colours are present.',
+    );
+
+    settingsBody.append(
+      lock.row,
+      tie.row,
+      cooldown.row,
+      cooldownApplies.row,
+      boardMoves.row,
+      totalPlies.row,
+      sameSide.row,
+      backward.row,
+    );
+
+    settingsSave.onclick = () => {
+      const next = sanitizeSettings({
+        lockRuleEnabled: lock.cb.checked,
+        tieBreakerMode: tie.select.value,
+        cooldownCycles: Number(cooldown.input.value),
+        cooldownAppliesToPieces: cooldownApplies.cb.checked,
+        knightEdgeUnlockBoardMoves: Number(boardMoves.input.value),
+        knightEdgeUnlockTotalPlies: Number(totalPlies.input.value),
+        sameSideEntryUntilUnlock: sameSide.cb.checked,
+        backwardCaptureLock: backward.cb.checked,
+      });
+      currentSettings = next;
+      activeConfig = buildConfig(next);
+      options.applySettings(next);
+      showStart();
+    };
+  }
+
   function showStart(): void {
     stopTimer();
     panel.hidden = true;
@@ -170,6 +323,7 @@ export function createMenu(options: {
     bots.hidden = true;
     colors.hidden = true;
     root.hidden = false;
+    settingsScreen.hidden = true;
   }
 
   function showTests(): void {
@@ -180,6 +334,7 @@ export function createMenu(options: {
     bots.hidden = true;
     colors.hidden = true;
     root.hidden = false;
+    settingsScreen.hidden = true;
   }
 
   function showBots(): void {
@@ -190,6 +345,7 @@ export function createMenu(options: {
     bots.hidden = false;
     colors.hidden = true;
     root.hidden = false;
+    settingsScreen.hidden = true;
   }
 
   function showColors(difficulty: BotDifficulty): void {
@@ -199,8 +355,21 @@ export function createMenu(options: {
     start.hidden = true;
     tests.hidden = true;
     bots.hidden = true;
+    settingsScreen.hidden = true;
     colors.hidden = false;
     root.hidden = false;
+  }
+
+  function showSettings(): void {
+    stopTimer();
+    panel.hidden = true;
+    start.hidden = true;
+    tests.hidden = true;
+    bots.hidden = true;
+    colors.hidden = true;
+    settingsScreen.hidden = false;
+    root.hidden = false;
+    renderSettingsForm();
   }
 
   function startHotSeat(): void {
@@ -259,7 +428,7 @@ export function createMenu(options: {
       finish();
       return;
     }
-    const moves = generateMoves(game.getState(), spec.from, config);
+    const moves = generateMoves(game.getState(), spec.from, activeConfig);
     const move = moves.find(
       (m) => m.to.face === spec.to.face && m.to.row === spec.to.row && m.to.col === spec.to.col,
     );
@@ -294,6 +463,8 @@ export function createMenu(options: {
   botBtn.addEventListener('click', showBots);
   botsBack.addEventListener('click', showStart);
   colorsBack.addEventListener('click', showBots);
+  settingsBtn.addEventListener('click', showSettings);
+  settingsBack.addEventListener('click', showStart);
   testBtn.addEventListener('click', showTests);
   back.addEventListener('click', showStart);
   stopBtn.addEventListener('click', () => {

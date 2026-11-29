@@ -3,13 +3,12 @@ import {
   canEnterTopBottom,
   chooseBotMove,
   cooldownFor,
+  describeMove,
   hasLegalMoves,
   generateMoves,
   FACE_IDS,
   isFaceId,
   knightCubeJumps,
-  KNIGHT_EDGE_UNLOCK_BOARD_MOVES,
-  KNIGHT_EDGE_UNLOCK_TOTAL_PLIES,
   pliesPlayed,
   squareKey,
 } from '../../engine';
@@ -24,21 +23,8 @@ const FILLED: Record<PieceType, string> = {
   pawn: '♟',
 };
 
-const FACE_ABBR: Record<FaceId, string> = {
-  north: 'N',
-  east: 'E',
-  south: 'S',
-  west: 'W',
-  top: 'T',
-  bottom: 'B',
-};
-
 function sameSquare(a: Square, b: Square): boolean {
   return a.face === b.face && a.row === b.row && a.col === b.col;
-}
-
-function label(square: Square): string {
-  return `${FACE_ABBR[square.face]}${String.fromCharCode(97 + square.col)}${8 - square.row}`;
 }
 
 /** Stable per-piece visual variation so the set does not look mechanically flat. */
@@ -75,6 +61,8 @@ export interface GameController {
   setMode(mode: { bot: { color: PlayerColor; difficulty: BotDifficulty } | null }): void;
   /** Rule-test mode: suppress the "no legal moves" draw overlay for sparse demos. */
   setTestMode(enabled: boolean): void;
+  /** Apply new rule settings (takes effect immediately; call before a new game). */
+  setConfig(config: GameConfig): void;
   dispose(): void;
 }
 
@@ -93,7 +81,8 @@ export function createGameController(options: {
   onRematch?: () => void;
   onMainMenu?: () => void;
 }): GameController {
-  const { cube, config } = options;
+  const { cube } = options;
+  let config = options.config;
   let state = options.state;
   let lastMove: Move | null = null;
   let bot: { color: PlayerColor; difficulty: BotDifficulty } | null = options.bot ?? null;
@@ -355,13 +344,13 @@ export function createGameController(options: {
   function renderUnlockCounters(): void {
     for (const el of cube.querySelectorAll('.kingdom-unlock')) el.remove();
     const plies = pliesPlayed(state);
+    const boardTarget = config.knightEdgeUnlockBoardMoves;
+    const pliesTarget = config.knightEdgeUnlockTotalPlies;
     for (const face of ['top', 'bottom'] as const) {
       const host = cube.querySelector<HTMLElement>(`.face[data-face="${face}"]`);
       if (!host) continue;
       const boardMoves = state.kingdoms[face]?.movesMade ?? 0;
-      const unlocked =
-        boardMoves >= KNIGHT_EDGE_UNLOCK_BOARD_MOVES ||
-        plies >= KNIGHT_EDGE_UNLOCK_TOTAL_PLIES;
+      const unlocked = boardMoves >= boardTarget || plies >= pliesTarget;
       const badge = document.createElement('div');
       badge.className = `kingdom-unlock${unlocked ? ' is-unlocked' : ''}`;
       const icon = document.createElement('span');
@@ -371,13 +360,13 @@ export function createGameController(options: {
       count.className = 'kingdom-unlock-count';
       count.textContent = unlocked
         ? 'edge open'
-        : `${Math.min(boardMoves, KNIGHT_EDGE_UNLOCK_BOARD_MOVES)}/${KNIGHT_EDGE_UNLOCK_BOARD_MOVES} · ${Math.min(plies, KNIGHT_EDGE_UNLOCK_TOTAL_PLIES)}/${KNIGHT_EDGE_UNLOCK_TOTAL_PLIES}`;
+        : `${Math.min(boardMoves, boardTarget)}/${boardTarget} · ${Math.min(plies, pliesTarget)}/${pliesTarget}`;
       badge.append(icon, count);
       const ownColor = face === 'top' ? 'Black' : 'White';
       const otherColor = face === 'top' ? 'White' : 'Black';
       badge.title = unlocked
         ? `${otherColor} Knights may now enter the edge ranks (1–2 / 7–8) here; ${ownColor} Knights enter freely`
-        : `${otherColor} Knights may only enter the middle ranks (4–6) here until ${KNIGHT_EDGE_UNLOCK_BOARD_MOVES} moves in this kingdom or ${KNIGHT_EDGE_UNLOCK_TOTAL_PLIES} total moves; ${ownColor} Knights enter freely`;
+        : `${otherColor} Knights may only enter the middle ranks (4–6) here until ${boardTarget} moves in this kingdom or ${pliesTarget} total moves; ${ownColor} Knights enter freely`;
       host.appendChild(badge);
     }
   }
@@ -413,10 +402,12 @@ export function createGameController(options: {
     }
   }
 
-  function appendLog(piece: Piece, move: Move, captured: boolean): void {
+  function appendLog(piece: Piece, record: Move): void {
     const item = document.createElement('li');
-    const side = piece.owner === 'white' ? 'W' : 'B';
-    item.textContent = `${side} ${FILLED[piece.type]} ${label(move.from)}→${label(move.to)}${captured ? ' ×' : ''}`;
+    const pliesBefore = state.moveHistory.length - 1;
+    const moveNumber = Math.floor(pliesBefore / 2) + 1;
+    const suffix = piece.owner === 'white' ? '.' : '…';
+    item.textContent = `${moveNumber}${suffix} ${FILLED[piece.type]} ${describeMove(record)}`;
     list.appendChild(item);
   }
 
@@ -424,7 +415,6 @@ export function createGameController(options: {
     const movingPiece = state.board[squareKey(move.from)];
     if (!movingPiece) return;
     const capturedPiece = state.board[squareKey(move.to)];
-    const captured = capturedPiece !== undefined || move.enPassant === true;
     state = applyMove(state, move, config).state;
     selected = null;
     legalMoves = [];
@@ -433,7 +423,8 @@ export function createGameController(options: {
     renderLastMove();
     renderUnlockCounters();
     highlight();
-    appendLog(movingPiece, move, captured);
+    const record = state.moveHistory[state.moveHistory.length - 1];
+    if (record) appendLog(movingPiece, record);
     options.onMove?.(move);
     if (capturedPiece?.type === 'king') {
       showWinToast('♚ King captured — that kingdom is won!');
@@ -522,6 +513,10 @@ export function createGameController(options: {
     },
     setTestMode: (enabled: boolean) => {
       testMode = enabled;
+    },
+    setConfig: (next: GameConfig) => {
+      config = next;
+      renderUnlockCounters();
     },
     dispose: () => {
       cancelBot();

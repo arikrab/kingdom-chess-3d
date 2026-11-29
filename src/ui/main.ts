@@ -1,4 +1,4 @@
-import { DEFAULT_CONFIG, FACE_IDS } from '../engine';
+import { FACE_IDS } from '../engine';
 import type { FaceId } from '../engine';
 import { createCubeControls } from './cube/CubeControls';
 import type { CubeControls } from './cube/CubeControls';
@@ -8,6 +8,7 @@ import { createGameController } from './game/GameController';
 import type { GameController } from './game/GameController';
 import { TEST_SCENARIOS } from './game/testScenarios';
 import { createMenu } from './menu';
+import { buildConfig, loadSettings, saveSettings } from './settings';
 import type { MenuHandle } from './menu';
 import './cube/cube.css';
 import './game/game.css';
@@ -21,7 +22,8 @@ if (!app) {
 const scene = createCubeScene();
 app.appendChild(scene.scene);
 
-const config = { ...DEFAULT_CONFIG, lockRuleEnabled: false };
+const initialSettings = loadSettings();
+const config = buildConfig(initialSettings);
 let controls: CubeControls | undefined;
 let gameRef: GameController | undefined;
 let menu: MenuHandle | undefined;
@@ -51,6 +53,11 @@ menu = createMenu({
   resetView: () => controls?.resetView(),
   setFlip: (flip) => controls?.setFlip(flip),
   newGame: () => game.loadState(createDemoGame()),
+  initialSettings,
+  applySettings: (next) => {
+    saveSettings(next);
+    game.setConfig(buildConfig(next));
+  },
 });
 app.appendChild(menu.element);
 

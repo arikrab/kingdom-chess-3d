@@ -38,3 +38,6 @@ export type { BeltFace, BeltSquare } from './belt';
 export { generateMoves, hasLegalMoves, isSquareAttacked, knightCubeJumps } from './movegen';
 export type { MoveGenOptions } from './movegen';
 export { resolveAfterMove } from './win';
+export { describeMove, squareLabel } from './notation';
+export { isLegalMove, PROMOTION_CHOICES, validateMove } from './validate';
+export type { MoveValidation } from './validate';

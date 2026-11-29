@@ -222,3 +222,61 @@
   cursor: not-allowed;
   transform: none;
 }
+
+/* Rules & settings */
+.menu-settings-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.menu-field {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 16px;
+  align-items: center;
+  padding: 10px 14px;
+  border: 1px solid rgba(120, 165, 230, 0.22);
+  border-radius: 12px;
+  background: rgba(12, 20, 34, 0.85);
+}
+
+.menu-field-label {
+  color: #dce8ff;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.menu-field-control {
+  justify-self: end;
+}
+
+.menu-field-hint {
+  grid-column: 1 / -1;
+  color: #8fa6c8;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.menu-input {
+  width: 96px;
+  background: #0b1424;
+  color: #dce8ff;
+  border: 1px solid rgba(140, 190, 255, 0.35);
+  border-radius: 8px;
+  padding: 6px 8px;
+  font: inherit;
+}
+
+.menu-select {
+  width: 230px;
+}
+
+.menu-checkbox {
+  width: 18px;
+  height: 18px;
+  accent-color: #2f6df0;
+  cursor: pointer;
+}

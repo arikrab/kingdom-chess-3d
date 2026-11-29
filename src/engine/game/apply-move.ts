@@ -74,6 +74,7 @@ export function applyMove(state: GameState, move: Move, config: GameConfig = DEF
 
   const record: Move = {
     pieceId: move.pieceId,
+    pieceType: piece.type,
     from: move.from,
     to: move.to,
     crossesFace: move.from.face !== move.to.face,

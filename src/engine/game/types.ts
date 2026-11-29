@@ -33,6 +33,8 @@ export interface Kingdom {
 
 export interface Move {
   pieceId: string;
+  /** Type of the piece that moved (lets the log be rebuilt after an undo). */
+  pieceType?: PieceType;
   from: Square;
   to: Square;
   capturedPieceId?: string;

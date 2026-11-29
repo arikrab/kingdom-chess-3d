@@ -12,7 +12,7 @@ import {
   pliesPlayed,
   squareKey,
 } from '../../engine';
-import type { BotDifficulty, FaceId, GameConfig, GameState, Move, Piece, PieceType, PlayerColor, Square } from '../../engine';
+import type { BotDifficulty, FaceId, GameConfig, GameState, Move, PieceType, PlayerColor, Square } from '../../engine';
 
 const FILLED: Record<PieceType, string> = {
   king: '♚',
@@ -91,6 +91,8 @@ export function createGameController(options: {
   let testMode = false;
   let selected: Square | null = null;
   let legalMoves: Move[] = [];
+  /** Snapshots taken before each applied move, for the Undo button. */
+  const undoStack: GameState[] = [];
 
   const element = document.createElement('div');
   element.className = 'move-log';
@@ -101,7 +103,15 @@ export function createGameController(options: {
   list.className = 'move-log-list';
   const turnBadge = document.createElement('div');
   turnBadge.className = 'turn-badge';
-  element.append(title, turnBadge, list);
+  const logHead = document.createElement('div');
+  logHead.className = 'move-log-head';
+  const undoBtn = document.createElement('button');
+  undoBtn.type = 'button';
+  undoBtn.className = 'undo-btn';
+  undoBtn.textContent = '↶ Undo';
+  undoBtn.addEventListener('click', () => undo());
+  logHead.append(title, undoBtn);
+  element.append(logHead, turnBadge, list);
 
   const promotionBar = document.createElement('div');
   promotionBar.className = 'promotion-bar';
@@ -402,19 +412,78 @@ export function createGameController(options: {
     }
   }
 
-  function appendLog(piece: Piece, record: Move): void {
+  function appendLogEntry(record: Move, index: number): void {
     const item = document.createElement('li');
-    const pliesBefore = state.moveHistory.length - 1;
-    const moveNumber = Math.floor(pliesBefore / 2) + 1;
-    const suffix = piece.owner === 'white' ? '.' : '…';
-    item.textContent = `${moveNumber}${suffix} ${FILLED[piece.type]} ${describeMove(record)}`;
+    const side = index % 2 === 0 ? 'white' : 'black';
+    const moveNumber = Math.floor(index / 2) + 1;
+    const suffix = side === 'white' ? '.' : '…';
+    const glyph = record.pieceType !== undefined ? FILLED[record.pieceType] : '';
+    const lead = `${moveNumber}${suffix}`;
+    item.textContent = glyph ? `${lead} ${glyph} ${describeMove(record)}` : `${lead} ${describeMove(record)}`;
     list.appendChild(item);
+  }
+
+  function rebuildLog(): void {
+    list.replaceChildren();
+    state.moveHistory.forEach((record, index) => appendLogEntry(record, index));
+  }
+
+  /**
+   * Index of the snapshot to restore. In bot games this is the most recent
+   * position where the human is to move, so one click rewinds both the bot's
+   * reply and the human's move. In hot-seat it rewinds a single ply.
+   */
+  function undoSnapshotIndex(): number {
+    if (undoStack.length === 0) return -1;
+    if (!bot) return undoStack.length - 1;
+    const human = bot.color === 'white' ? 'black' : 'white';
+    for (let i = undoStack.length - 1; i >= 0; i -= 1) {
+      const candidate = undoStack[i];
+      if (candidate && candidate.activePlayer === human) return i;
+    }
+    return -1;
+  }
+
+  function renderUndo(): void {
+    undoBtn.disabled = undoSnapshotIndex() < 0;
+  }
+
+  function undo(): void {
+    cancelBot();
+    const index = undoSnapshotIndex();
+    if (index < 0) {
+      showWinToast('Nothing to undo');
+      renderUndo();
+      return;
+    }
+    const snapshot = undoStack[index];
+    if (!snapshot) {
+      renderUndo();
+      return;
+    }
+    state = snapshot;
+    undoStack.length = index;
+    selected = null;
+    legalMoves = [];
+    lastMove = state.moveHistory[state.moveHistory.length - 1] ?? null;
+    promotionBar.hidden = true;
+    gameOverEl.hidden = true;
+    rebuildLog();
+    renderPieces();
+    renderKingdomOwners();
+    renderLastMove();
+    renderUnlockCounters();
+    highlight();
+    renderTurn();
+    renderGameOver(false);
+    renderUndo();
   }
 
   function applyAndRender(move: Move): void {
     const movingPiece = state.board[squareKey(move.from)];
     if (!movingPiece) return;
     const capturedPiece = state.board[squareKey(move.to)];
+    undoStack.push(state);
     state = applyMove(state, move, config).state;
     selected = null;
     legalMoves = [];
@@ -423,8 +492,10 @@ export function createGameController(options: {
     renderLastMove();
     renderUnlockCounters();
     highlight();
-    const record = state.moveHistory[state.moveHistory.length - 1];
-    if (record) appendLog(movingPiece, record);
+    const index = state.moveHistory.length - 1;
+    const record = state.moveHistory[index];
+    if (record) appendLogEntry(record, index);
+    renderUndo();
     options.onMove?.(move);
     if (capturedPiece?.type === 'king') {
       showWinToast('♚ King captured — that kingdom is won!');
@@ -482,6 +553,7 @@ export function createGameController(options: {
   highlight();
   renderTurn();
   renderGameOver(false);
+  renderUndo();
   scheduleBot();
 
   return {
@@ -493,14 +565,16 @@ export function createGameController(options: {
       state = next;
       selected = null;
       legalMoves = [];
-      list.replaceChildren();
+      undoStack.length = 0;
       lastMove = null;
       gameOverEl.hidden = true;
+      rebuildLog();
       renderPieces();
       renderKingdomOwners();
       renderLastMove();
       renderUnlockCounters();
       highlight();
+      renderUndo();
       scheduleBot();
     },
     playMove: (move: Move) => applyAndRender(move),
@@ -508,7 +582,9 @@ export function createGameController(options: {
       cancelBot();
       bot = mode.bot;
       testMode = false;
+      undoStack.length = 0;
       renderTurn();
+      renderUndo();
       scheduleBot();
     },
     setTestMode: (enabled: boolean) => {

@@ -322,3 +322,34 @@
   justify-content: center;
   margin-top: 8px;
 }
+
+/* Move-log header + Undo */
+.move-log-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.undo-btn {
+  padding: 4px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(140, 190, 255, 0.4);
+  background: rgba(20, 34, 56, 0.9);
+  color: #dce8ff;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.undo-btn:hover:not(:disabled) {
+  background: rgba(34, 58, 92, 0.98);
+  border-color: rgba(140, 190, 255, 0.7);
+}
+
+.undo-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}

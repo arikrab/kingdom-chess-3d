@@ -186,3 +186,16 @@ describe('win pipeline in applyMove', () => {
     expect(next.winner).toBeNull();
   });
 });
+
+describe('move records (log rebuild / undo support)', () => {
+  it('stores the moved piece type on the history record', () => {
+    const state = stateWith([[{ face: 'north', row: 3, col: 0 }, whiteRook]]);
+    const { state: next } = applyMove(state, {
+      pieceId: 'wr',
+      from: { face: 'north', row: 3, col: 0 },
+      to: { face: 'north', row: 3, col: 3 },
+      crossesFace: false,
+    });
+    expect(next.moveHistory[0]?.pieceType).toBe('rook');
+  });
+});

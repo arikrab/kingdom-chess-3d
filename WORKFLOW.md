@@ -167,6 +167,7 @@ and removal of the ±90° pitch limit.
 | 51 | `feat(ui): 4-kingdom win scenario + test-mode overlay suppression` | tsc + vitest + CDP | [x] |
 | 52 | `feat(engine): isLegalMove validateMove for untrusted/network moves + describeMove notation (+tests)` | tsc + vitest | [x] |
 | 53 | `feat(ui): Rules & settings screen (persisted, applies live) + turn-numbered notation move log` | tsc + vitest + CDP | [x] |
+| 54 | `feat(ui,engine): Undo button (bot: rewinds human+bot plies; hot-seat: one ply) + pieceType on move records` | tsc + vitest + CDP | [x] |
 
 ---
 
@@ -224,6 +225,7 @@ and removal of the ±90° pitch limit.
 | v0.48 | Config-driven entry rules: `knightEdgeUnlockBoardMoves`, `knightEdgeUnlockTotalPlies`, `sameSideEntryUntilUnlock`, `backwardCaptureLock` (defaults preserve 14/80 + same-side + lock behaviour) + 13 override tests (150 tests) | rules config |
 | v0.49 | Self-play conformance: setup moved into the engine (`createStandardSetup`, 192 pieces/12 Kings), seeded bot RNG, `npm run selfplay` harness checking per-ply invariants + entry/exit + cooldown + win consistency. Reports: easy 60 plies/1 cap, medium 50/27 (1 kingdom each), hard 40/0, extreme 40/7 — **0 violations each**, deterministic. UI: game-over overlay (winner/draw + kingdom score + rematch), kingdom-ownership marks, cooldown dimming, 4-kingdom win test scenario. 152 tests | user: play against yourself & check all rules |
 | v0.50 | Recommendations implemented: `validateMove`/`isLegalMove` (rejects missing piece, wrong owner/piece-id, illegal target, missing castling/en-passant flags, missing/invalid promotion, game-over); `describeMove` notation (`0-0`, `×`, `e.p.`, `=Q`) + turn-numbered log; persisted **Rules & settings** screen (lock rule, 3-3 tie-break, cooldown cycles/apply, knight unlock thresholds, same-side entry, backward lock) applying live to the game and the unlock badge. 168 tests, selfplay 4/4 clean | user: implement the recommendations |
+| v0.51 | Undo button in the move-log panel: in bot games the most recent snapshot where the human is to move is restored (so one click rewinds the bot's reply and the human's move), in hot-seat it rewinds one ply; restores pieces, last-move tiles, unlock counters, kingdom owners, log and turn badge, cancels a pending bot timer and is disabled when nothing can be undone. Move history records now carry `pieceType` so the log can be rebuilt. Verified: bot game 2 plies → undo → 0 plies, pawn back, White to move. 169 tests | user: add undo button to bot play |
 
 **Design decisions (changelog):**
 - **2D boards on a CSS 3D cube, not WebGL/Three.js** — portability (Capacitor/

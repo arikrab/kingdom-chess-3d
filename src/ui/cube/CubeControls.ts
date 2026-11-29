@@ -333,22 +333,30 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
   autoButton.addEventListener('click', () => setAutoRotate(!autoRotate));
   toggleRow.appendChild(autoButton);
 
-  // 8 corner-view buttons around the cube: each shows several kingdoms at once.
+  // 8 corner-view buttons: each shows several kingdoms at once. They are
+  // positioned next to the cube's projected left/right edges and follow the
+  // cube as it rotates (see layoutCornerButtons).
   const cornerNav = document.createElement('div');
   cornerNav.className = 'corner-nav';
-  const cornerLeft = document.createElement('div');
-  cornerLeft.className = 'corner-nav-col corner-nav-left';
-  const cornerRight = document.createElement('div');
-  cornerRight.className = 'corner-nav-col corner-nav-right';
+  const cornerButtons: { btn: HTMLButtonElement; corner: Vec3 }[] = [];
   for (let index = 0; index < 8; index += 1) {
     const view = cornerView(index);
     const btn = makeButton(view.label);
     btn.classList.add('corner-btn');
     btn.title = `View ${view.title}`;
     btn.addEventListener('click', () => setCornerView(view.orientation));
-    (index < 4 ? cornerLeft : cornerRight).appendChild(btn);
+    cornerNav.appendChild(btn);
+    let cx = 0;
+    let cy = 0;
+    let cz = 0;
+    for (const face of visibleFaces(view.orientation)) {
+      const normal = CSS_FACE_NORMALS[face];
+      cx += normal.x;
+      cy += normal.y;
+      cz += normal.z;
+    }
+    cornerButtons.push({ btn, corner: { x: cx, y: cy, z: cz } });
   }
-  cornerNav.append(cornerLeft, cornerRight);
 
   const hint = document.createElement('div');
   hint.className = 'hint';
@@ -358,13 +366,129 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
   controls.append(faceRow, toggleRow, hint);
   hud.append(brand, status, dpad, controls, cornerNav);
 
+  // ---- transformed overlay layout (corner-view buttons) ----
+  function parseMatrix3d(value: string): readonly number[] | null {
+    const match = /matrix3d\(([^)]+)\)/.exec(value);
+    if (!match || match[1] === undefined) return null;
+    return match[1].split(',').map((part) => Number.parseFloat(part));
+  }
+
+  function projectionFrame(): {
+    centerX: number;
+    centerY: number;
+    originX: number;
+    originY: number;
+    perspective: number;
+    half: number;
+    matrix: readonly number[] | null;
+  } {
+    const rect = scene.getBoundingClientRect();
+    const style = getComputedStyle(scene);
+    const perspective = Math.max(1, Number.parseFloat(style.perspective) || 1600);
+    const padBottom = Number.parseFloat(style.paddingBottom) || 0;
+    const parts = style.perspectiveOrigin.split(/\s+/);
+    const originValue = (raw: string | undefined, size: number, fallback: number): number => {
+      if (!raw) return fallback;
+      const n = Number.parseFloat(raw);
+      if (Number.isNaN(n)) return fallback;
+      return raw.trim().endsWith('%') ? (n / 100) * size : n;
+    };
+    return {
+      centerX: rect.left + rect.width / 2,
+      centerY: rect.top + (rect.height - padBottom) / 2,
+      perspective,
+      originX: rect.left + originValue(parts[0], rect.width, rect.width / 2),
+      originY: rect.top + originValue(parts[1], rect.height, rect.height / 2),
+      half: (Number.parseFloat(getComputedStyle(cube).width) || 500) / 2,
+      matrix: parseMatrix3d(getComputedStyle(cube).transform),
+    };
+  }
+
+  /**
+   * Place the 8 corner-view buttons just outside the cube's projected left and
+   * right edges. A corner goes to the side of the screen it projects on, and
+   * the buttons spread down that edge, so they drift / swap sides with the cube.
+   */
+  function layoutCornerButtons(): void {
+    const frame = projectionFrame();
+    const project = (local: Vec3): { x: number; y: number } => {
+      let x = local.x;
+      let y = local.y;
+      let z = local.z;
+      const m = frame.matrix;
+      if (m) {
+        const nx = (m[0] ?? 1) * x + (m[4] ?? 0) * y + (m[8] ?? 0) * z;
+        const ny = (m[1] ?? 0) * x + (m[5] ?? 1) * y + (m[9] ?? 0) * z;
+        const nz = (m[2] ?? 0) * x + (m[6] ?? 0) * y + (m[10] ?? 1) * z;
+        x = nx;
+        y = ny;
+        z = nz;
+      }
+      const qx = frame.centerX + x - frame.originX;
+      const qy = frame.centerY + y - frame.originY;
+      const scale = frame.perspective / (frame.perspective - z);
+      return { x: frame.originX + qx * scale, y: frame.originY + qy * scale };
+    };
+
+    const points = cornerButtons.map((entry) =>
+      project({
+        x: entry.corner.x * frame.half,
+        y: entry.corner.y * frame.half,
+        z: entry.corner.z * frame.half,
+      }),
+    );
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minY = Infinity;
+    let maxY = -Infinity;
+    for (const point of points) {
+      minX = Math.min(minX, point.x);
+      maxX = Math.max(maxX, point.x);
+      minY = Math.min(minY, point.y);
+      maxY = Math.max(maxY, point.y);
+    }
+    if (!Number.isFinite(minX) || !Number.isFinite(minY)) return;
+    const left = Math.max(40, minX - 42);
+    const right = Math.min(window.innerWidth - 40, maxX + 42);
+    const top = Math.max(70, minY + 20);
+    const bottom = Math.min(window.innerHeight - 150, maxY - 10);
+    const span = Math.max(80, bottom - top);
+    const columns: { left: number[]; right: number[] } = { left: [], right: [] };
+    points.forEach((point, index) => {
+      const side = point.x < frame.centerX ? 'left' : 'right';
+      columns[side].push(index);
+    });
+    for (const side of ['left', 'right'] as const) {
+      const indices = columns[side].sort((a, b) => (points[a]?.y ?? 0) - (points[b]?.y ?? 0));
+      indices.forEach((cornerIndex, slot) => {
+        const entry = cornerButtons[cornerIndex];
+        if (!entry) return;
+        const y = top + (span * (slot + 1)) / (indices.length + 1);
+        entry.btn.style.left = `${side === 'left' ? left : right}px`;
+        entry.btn.style.top = `${y}px`;
+      });
+    }
+  }
+
+  function followLayout(durationMs: number): void {
+    const until = performance.now() + durationMs;
+    const step = (): void => {
+      layoutCornerButtons();
+      if (performance.now() < until) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+
   // ---- transform ----
   function applyOrientation(animate: boolean, durationMs = 300): void {
     cube.style.transition = animate
       ? `transform ${durationMs}ms cubic-bezier(0.22, 0.85, 0.2, 1)`
       : 'none';
     cube.style.transform = mat3ToCss(orientation, zoom);
+    cube.classList.toggle('is-flipped', flipped);
     updateStatus();
+    layoutCornerButtons();
+    if (animate) followLayout(durationMs);
   }
 
   /** Rotate the cube about a fixed SCREEN axis (premultiply). */
@@ -389,6 +513,8 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
 
   function setFlip(flip: boolean): void {
     flipped = flip;
+    cube.classList.toggle('is-flipped', flip);
+    if (activeFace) snapTo(activeFace);
   }
 
   function highlightPlane(face: FaceId | null): void {

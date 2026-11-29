@@ -374,11 +374,11 @@ body {
 
 /* Board-Z "rotate" buttons on the top diagonals. */
 .dpad-rotate-l {
-  top: 11%;
+  bottom: 22%;
   left: max(16px, 6vw);
 }
 .dpad-rotate-r {
-  top: 11%;
+  bottom: 22%;
   right: max(16px, 6vw);
 }
 
@@ -472,11 +472,11 @@ body {
     margin-top: -26px;
   }
   .dpad-rotate-l {
-    top: 10%;
+    bottom: 20%;
     left: 10px;
   }
   .dpad-rotate-r {
-    top: 10%;
+    bottom: 20%;
     right: 10px;
   }
 
@@ -625,31 +625,16 @@ body {
   pointer-events: none;
 }
 
-.corner-nav-col {
-  position: absolute;
-  top: 50%;
-  transform: translateY(-50%);
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  pointer-events: auto;
-}
-
-.corner-nav-left {
-  left: 15.5%;
-}
-
-.corner-nav-right {
-  right: 15.5%;
-}
-
 .corner-btn {
+  position: absolute;
+  transform: translate(-50%, -50%);
   min-width: 60px;
   padding: 7px 8px;
   font-size: 11px;
   letter-spacing: 0.04em;
   border-radius: 10px;
   opacity: 0.85;
+  pointer-events: auto;
 }
 
 .corner-btn:hover {
@@ -749,4 +734,32 @@ body {
 
 .portal-tag--end {
   top: 88%;
+}
+
+/* Flipped (Black) view: keep the coordinate notation and labels readable. */
+.cube.is-flipped .coord-top,
+.cube.is-flipped .coord-bottom {
+  transform: translateX(-50%) rotate(180deg);
+}
+
+.cube.is-flipped .coord-left,
+.cube.is-flipped .coord-right {
+  transform: translateY(-50%) rotate(180deg);
+}
+
+.cube.is-flipped .face-label {
+  top: auto;
+  bottom: 8px;
+  left: auto;
+  right: 8px;
+  transform: rotate(180deg);
+}
+
+.cube.is-flipped .kingdom-unlock-count,
+.cube.is-flipped .kingdom-cooldown {
+  transform: translate(-50%, -50%) rotate(180deg);
+}
+
+.cube.is-flipped .portal-tag {
+  transform: translate(-50%, -50%) rotate(180deg);
 }

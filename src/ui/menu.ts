@@ -396,7 +396,7 @@ export function createMenu(options: {
     game.setTestMode(false);
     game.setMode({ bot: null });
     newGame();
-    setFlip(false);
+    setFlip(human === 'black');
     game.setMode({ bot: { color: botColor, difficulty } });
   }
 

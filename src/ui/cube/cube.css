@@ -176,51 +176,71 @@ body {
 }
 
 /* Tappable green edge indicators — OUTSIDE the board, on the dominant face. */
+/* Green arrows outside the board edges. They show on the front (dominant) face
+   by default — one arrow per edge, one tap switches to the kingdom beyond. */
 .edge-indicator {
   position: absolute;
   z-index: 5;
   pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   opacity: 0;
-  background: rgba(64, 224, 144, 0.22);
-  box-shadow: 0 0 0 1px rgba(64, 224, 144, 0.6), 0 0 10px rgba(64, 224, 144, 0.28);
+  cursor: pointer;
+  color: rgba(64, 224, 144, 0.95);
+  font-size: 18px;
+  line-height: 1;
+  background: rgba(64, 224, 144, 0.2);
+  box-shadow: 0 0 0 1px rgba(64, 224, 144, 0.6), 0 0 12px rgba(64, 224, 144, 0.28);
   transition: opacity 0.15s ease, background 0.15s ease;
 }
 .face.is-dominant .edge-indicator {
   opacity: 1;
   pointer-events: auto;
-  cursor: pointer;
 }
-.face.is-dominant .edge-indicator:hover {
-  background: rgba(64, 224, 144, 0.4);
+.edge-indicator:hover {
+  background: rgba(64, 224, 144, 0.42);
+}
+.edge-indicator.edge-top::after {
+  content: '▲';
+}
+.edge-indicator.edge-bottom::after {
+  content: '▼';
+}
+.edge-indicator.edge-left::after {
+  content: '◀';
+}
+.edge-indicator.edge-right::after {
+  content: '▶';
 }
 /* Strips sit just OUTSIDE the board edge (negative offsets). */
 .edge-indicator.edge-top {
-  top: -48px;
+  top: -58px;
   left: 0;
   right: 0;
-  height: 48px;
-  border-radius: 14px 14px 0 0;
+  height: 40px;
+  border-radius: 14px;
 }
 .edge-indicator.edge-bottom {
-  bottom: -48px;
+  bottom: -58px;
   left: 0;
   right: 0;
-  height: 48px;
-  border-radius: 0 0 14px 14px;
+  height: 40px;
+  border-radius: 14px;
 }
 .edge-indicator.edge-left {
-  left: -48px;
+  left: -58px;
   top: 0;
   bottom: 0;
-  width: 48px;
-  border-radius: 14px 0 0 14px;
+  width: 40px;
+  border-radius: 14px;
 }
 .edge-indicator.edge-right {
-  right: -48px;
+  right: -58px;
   top: 0;
   bottom: 0;
-  width: 48px;
-  border-radius: 0 14px 14px 0;
+  width: 40px;
+  border-radius: 14px;
 }
 
 /* ---------- HUD ---------- */
@@ -352,12 +372,12 @@ body {
 
 /* Directional arrows at the four sides of the board. */
 .dpad-up {
-  top: 11%;
+  top: 4.5%;
   left: 50%;
   margin-left: -31px;
 }
 .dpad-down {
-  bottom: 28%;
+  bottom: 15%;
   left: 50%;
   margin-left: -31px;
 }
@@ -456,11 +476,11 @@ body {
     font-size: 22px;
   }
   .dpad-up {
-    top: 10%;
+    top: 4%;
     margin-left: -26px;
   }
   .dpad-down {
-    bottom: 32%;
+    bottom: 15%;
     margin-left: -26px;
   }
   .dpad-left {

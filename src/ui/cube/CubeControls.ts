@@ -1,5 +1,5 @@
-import { FACE_IDS, SNAP_ROTATIONS } from '../../engine';
-import type { FaceId, Square, Vec3 } from '../../engine';
+import { FACE_IDS, SNAP_ROTATIONS, stepCardinal } from '../../engine';
+import type { Direction, FaceId, Square, Vec3 } from '../../engine';
 
 /** 3×3 rotation matrix, row-major. */
 type Mat3 = readonly [
@@ -408,7 +408,7 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
   const hint = document.createElement('div');
   hint.className = 'hint';
   hint.textContent =
-    'Drag board to rotate · Shift+drag/mouse = Z roll · arrows: drag = slider, tap = 15°, double-click = 90° · double-tap a green edge = view from that side';
+    'Drag board to rotate · Shift+drag/mouse = Z roll · arrows: drag = slider, tap = 15°, double-click = 90° · tap a green edge arrow = switch to the kingdom across it';
 
   controls.append(faceRow, toggleRow, hint);
   hud.append(brand, status, dpad, controls, cornerNav);
@@ -572,63 +572,32 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
     applyOrientation(true);
   }
 
-  /** Snap the dominant face flat with the tapped edge at the bottom. */
-  function snapFlatFromEdge(face: FaceId, edge: EdgeKind): void {
-    setAutoRotate(false);
-    activeFace = face;
-    // In-plane roll so the tapped local edge points down on screen.
-    const roll = edge === 'bottom' ? 0 : edge === 'top' ? 180 : edge === 'left' ? -90 : 90;
-    orientation = mat3Mul(rotZ(roll), snapOrientation(face));
-    applyOrientation(true, 150); // fast snap
+  /** The kingdom on the other side of the board edge. */
+  function adjacentFace(face: FaceId, edge: EdgeKind): FaceId {
+    const start =
+      edge === 'top'
+        ? { row: 0, col: 3 }
+        : edge === 'bottom'
+          ? { row: 7, col: 3 }
+          : edge === 'left'
+            ? { row: 3, col: 0 }
+            : { row: 3, col: 7 };
+    const direction: Direction =
+      edge === 'top' ? 'UP' : edge === 'bottom' ? 'DOWN' : edge === 'left' ? 'LEFT' : 'RIGHT';
+    return stepCardinal(face, start.row, start.col, direction).square.face;
   }
 
-  /** Triple-tap detection on a green edge indicator. */
-  function bindEdgeTap(strip: HTMLElement, face: FaceId, edge: EdgeKind): void {
-    let downX = 0;
-    let downY = 0;
-    let downAt = 0;
-    let taps = 0;
-    let resetTimer: ReturnType<typeof setTimeout> | null = null;
-
-    const reset = (): void => {
-      if (resetTimer !== null) {
-        clearTimeout(resetTimer);
-        resetTimer = null;
-      }
-    };
-
+  /** Single-tap on a green edge arrow: switch to the kingdom across that edge. */
+  function bindEdgeNav(strip: HTMLElement, face: FaceId, edge: EdgeKind): void {
+    const target = adjacentFace(face, edge);
+    strip.title = `Go to the ${FACE_LABELS[target]} kingdom`;
+    strip.setAttribute('aria-label', strip.title);
     strip.addEventListener('pointerdown', (event) => {
       event.stopPropagation();
-      downX = event.clientX;
-      downY = event.clientY;
-      downAt = performance.now();
-      strip.setPointerCapture(event.pointerId);
-      event.preventDefault();
     });
-
-    strip.addEventListener('pointerup', (event) => {
+    strip.addEventListener('click', (event) => {
       event.stopPropagation();
-      if (strip.hasPointerCapture(event.pointerId)) {
-        strip.releasePointerCapture(event.pointerId);
-      }
-      const moved = Math.hypot(event.clientX - downX, event.clientY - downY);
-      if (moved > 10 || performance.now() - downAt > 450) return;
-      taps += 1;
-      reset();
-      if (taps >= 2) {
-        taps = 0;
-        snapFlatFromEdge(face, edge);
-        return;
-      }
-      resetTimer = setTimeout(() => {
-        taps = 0;
-        resetTimer = null;
-      }, 450);
-    });
-
-    strip.addEventListener('pointercancel', () => {
-      reset();
-      taps = 0;
+      snapTo(target);
     });
   }
 
@@ -884,12 +853,12 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
   scene.addEventListener('wheel', onWheel, { passive: false });
   window.addEventListener('keydown', onKeyDown);
 
-  // Wire triple-taps on the green edge indicators.
+  // Green edge arrows: always visible, one tap jumps to the kingdom beyond.
   for (const [face, el] of faceElements) {
     for (const strip of el.querySelectorAll<HTMLElement>('.edge-indicator')) {
       const edge = strip.dataset.edge;
       if (isEdgeKind(edge)) {
-        bindEdgeTap(strip, face, edge);
+        bindEdgeNav(strip, face, edge);
       }
     }
   }

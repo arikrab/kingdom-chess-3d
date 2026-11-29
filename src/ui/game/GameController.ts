@@ -15,6 +15,7 @@ import {
   squareKey,
 } from '../../engine';
 import type { BotDifficulty, FaceId, GameConfig, GameState, Move, PieceType, PlayerColor, Square } from '../../engine';
+import { pieceIconSvg } from './pieceIcons';
 
 const FILLED: Record<PieceType, string> = {
   king: '♚',
@@ -394,7 +395,7 @@ export function createGameController(options: {
         span.classList.add('is-cooldown');
         span.title = `${cooldown} turn cycle${cooldown === 1 ? '' : 's'} cooldown`;
       }
-      span.textContent = FILLED[piece.type];
+      span.innerHTML = pieceIconSvg(piece.type);
       // Centred on the tile (the glyph is centred, so it reads centred from above).
       span.style.left = `${col * 12.5}%`;
       span.style.top = `${row * 12.5}%`;

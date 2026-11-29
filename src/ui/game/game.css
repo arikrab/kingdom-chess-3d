@@ -6,7 +6,6 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: calc(var(--face-size) / 8 * 0.82);
   line-height: 1;
   pointer-events: none;
   user-select: none;
@@ -21,13 +20,23 @@
   opacity: var(--piece-opacity, 1);
   transition: opacity 0.3s ease-out;
 }
-.piece.white {
-  color: #f4f8ff;
-  text-shadow: 0 0 1px #000, 0 0 2px #000, 0 1px 3px rgba(0, 0, 0, 0.9);
+/* Custom SVG piece art (src/ui/game/pieceIcons.ts) — no system-font glyphs. */
+.piece svg {
+  width: 86%;
+  height: 86%;
+  display: block;
+  overflow: visible;
 }
+
+.piece.white {
+  color: #f6f9ff;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.95)) drop-shadow(0 1px 3px rgba(0, 0, 0, 0.55));
+}
+
 .piece.black {
-  color: #0c1220;
-  text-shadow: 0 0 1px #fff, 0 0 2px #fff, 0 1px 3px rgba(255, 255, 255, 0.5);
+  color: #0a101c;
+  filter: drop-shadow(0 1px 1px rgba(255, 255, 255, 0.55))
+    drop-shadow(0 1px 3px rgba(255, 255, 255, 0.28));
 }
 
 /* Selection + legal-move hints */

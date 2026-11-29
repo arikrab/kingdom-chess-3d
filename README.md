@@ -25,6 +25,16 @@ npm run build        # typecheck + production build
 No gameplay work starts until a **visible, rotatable CSS 3D cube** with 6 empty
 8×8 boards renders and passes **User QA** (see `WORKFLOW.md`).
 
+## Art & fonts
+
+- **Piece art is original**: hand-drawn SVG silhouettes in
+  `src/ui/game/pieceIcons.ts` (6 pieces, one `100×100` viewBox, `currentColor`
+  so White/Black share the same icon). No third-party artwork, icon packs or
+  font files are used, so the pieces are fully owned and safe for commercial
+  distribution.
+- **UI text uses the system font stack** (`system-ui, -apple-system, …`) — no
+  embedded webfonts to license. Swap in an OFL brand font later if desired.
+
 ## Layout
 
 - `src/engine/` — pure engine (cube topology + rotation now; gameplay later).

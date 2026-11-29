@@ -1,3 +1,5 @@
+import { Capacitor } from '@capacitor/core';
+import { Preferences } from '@capacitor/preferences';
 import { deserializeGameState, serializeGameState } from '../../engine';
 import type { BotDifficulty, GameState, PlayerColor } from '../../engine';
 
@@ -9,6 +11,7 @@ export interface SavedGame {
 }
 
 const STORAGE_KEY = 'kingdoms.save.v1';
+const LEGACY_KEY = 'kingdoms.save.v1';
 const DIFFICULTIES: readonly BotDifficulty[] = ['easy', 'medium', 'hard', 'extreme'];
 
 function sanitizeBot(raw: unknown): SavedGame['bot'] {
@@ -24,31 +27,50 @@ function sanitizeBot(raw: unknown): SavedGame['bot'] {
   return { color, difficulty };
 }
 
+/** Read through Capacitor Preferences (durable in the native apps), with a
+ *  one-time fallback to raw localStorage saves made before Capacitor existed. */
+async function readRaw(): Promise<string | null> {
+  try {
+    const { value } = await Preferences.get({ key: STORAGE_KEY });
+    if (value !== null && value !== undefined && value !== '') return value;
+  } catch {
+    /* plugin unavailable — fall through */
+  }
+  try {
+    return window.localStorage.getItem(LEGACY_KEY);
+  } catch {
+    return null;
+  }
+}
+
 /** Persist the in-progress game (called after every move/undo/mode change). */
-export function saveGame(state: GameState, bot: SavedGame['bot']): void {
+export async function saveGame(state: GameState, bot: SavedGame['bot']): Promise<void> {
   if (state.status !== 'PLAYING' || state.isDraw) {
-    clearSavedGame();
+    await clearSavedGame();
     return;
   }
   try {
-    window.localStorage.setItem(
-      STORAGE_KEY,
-      JSON.stringify({
-        version: 1,
-        stateJson: serializeGameState(state),
-        bot,
-        savedAt: Date.now(),
-      }),
-    );
+    const payload = JSON.stringify({
+      version: 1,
+      stateJson: serializeGameState(state),
+      bot,
+      savedAt: Date.now(),
+    });
+    await Preferences.set({ key: STORAGE_KEY, value: payload });
+    try {
+      window.localStorage.removeItem(LEGACY_KEY);
+    } catch {
+      /* ignore */
+    }
   } catch {
     /* quota/unavailable — resume just won't be offered */
   }
 }
 
 /** Load a valid, still-running saved game, or null. */
-export function loadSavedGame(): SavedGame | null {
+export async function loadSavedGame(): Promise<SavedGame | null> {
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const raw = await readRaw();
     if (raw === null) return null;
     const parsed = JSON.parse(raw) as Record<string, unknown>;
     if (parsed.version !== 1 || typeof parsed.stateJson !== 'string') return null;
@@ -65,14 +87,28 @@ export function loadSavedGame(): SavedGame | null {
   }
 }
 
-export function hasSavedGame(): boolean {
-  return loadSavedGame() !== null;
+export async function hasSavedGame(): Promise<boolean> {
+  return (await loadSavedGame()) !== null;
 }
 
-export function clearSavedGame(): void {
+export async function clearSavedGame(): Promise<void> {
   try {
-    window.localStorage.removeItem(STORAGE_KEY);
+    await Preferences.remove({ key: STORAGE_KEY });
   } catch {
     /* ignore */
+  }
+  try {
+    window.localStorage.removeItem(LEGACY_KEY);
+  } catch {
+    /* ignore */
+  }
+}
+
+/** True when running inside the iOS/Android Capacitor shell. */
+export function isNativeApp(): boolean {
+  try {
+    return Capacitor.isNativePlatform();
+  } catch {
+    return false;
   }
 }

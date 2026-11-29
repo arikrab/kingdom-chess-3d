@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Kingdoms</string>
+    <string name="title_activity_main">Kingdoms</string>
+    <string name="package_name">com.arikrab.kingdoms</string>
+    <string name="custom_url_scheme">com.arikrab.kingdoms</string>
+</resources>

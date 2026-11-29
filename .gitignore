@@ -13,3 +13,16 @@ dist/
 
 # Private working log (kept locally, not published)
 docs/CONVERSATIONS.md
+
+# Capacitor native projects (generated web assets + build output)
+ios/App/App/public/
+ios/App/build/
+ios/DerivedData/
+ios/App/CapApp-SPM/.build/
+android/app/src/main/assets/public/
+android/app/build/
+android/build/
+android/.gradle/
+android/local.properties
+*.iml
+.idea/

@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "Kingdoms \u2014 multi-platform Cube Chess. Pure-TS engine + CSS 3D cube UI.",
+  "description": "Kingdoms — multi-platform Cube Chess. Pure-TS engine + CSS 3D cube UI.",
   "license": "UNLICENSED",
   "scripts": {
     "dev": "vite",
@@ -12,11 +12,25 @@
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.engine.json --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "selfplay": "vitest run src/engine/ai/selfplay.test.ts"
+    "selfplay": "vitest run src/engine/ai/selfplay.test.ts",
+    "cap:sync": "cap sync",
+    "cap:copy": "cap copy",
+    "cap:ios": "cap sync ios && cap open ios",
+    "cap:android": "cap sync android && cap open android",
+    "app:build": "npm run build && cap sync"
   },
   "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "^8.6.3",
     "typescript": "^7.0.2",
     "vite": "^8.4.0",
     "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "@capacitor/android": "^8.6.3",
+    "@capacitor/core": "^8.6.3",
+    "@capacitor/ios": "^8.6.3",
+    "@capacitor/preferences": "^8.0.1",
+    "@capacitor/status-bar": "^8.0.4"
   }
 }

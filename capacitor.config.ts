@@ -1,0 +1,26 @@
+import type { CapacitorConfig } from '@capacitor/cli';
+
+/**
+ * Capacitor wraps the built Vite app (dist/) in native iOS / Android shells.
+ * The game itself is unchanged — same DOM/CSS-3D UI, same pure-TS engine.
+ */
+const config: CapacitorConfig = {
+  appId: 'com.arikrab.kingdoms',
+  appName: 'Kingdoms',
+  webDir: 'dist',
+  server: {
+    // Serve app assets over https://localhost on Android (secure context).
+    androidScheme: 'https',
+  },
+  ios: {
+    // Full-screen game: do not let the web view add scroll insets.
+    contentInset: 'never',
+    preferredContentMode: 'mobile',
+  },
+  android: {
+    allowMixedContent: false,
+    backgroundColor: '#060a14',
+  },
+};
+
+export default config;

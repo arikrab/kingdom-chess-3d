@@ -11,7 +11,8 @@ import { createMenu } from './menu';
 import { buildConfig, loadSettings, saveSettings } from './settings';
 import { loadPreferences } from './preferences';
 import { applyUiOffsets } from './arrange';
-import { hasSavedGame, loadSavedGame, saveGame } from './game/save';
+import { hasSavedGame, isNativeApp, loadSavedGame, saveGame } from './game/save';
+import { StatusBar, Style } from '@capacitor/status-bar';
 import type { MenuHandle } from './menu';
 import './cube/cube.css';
 import './game/game.css';
@@ -42,7 +43,7 @@ const game = createGameController({
   // Persist the running game so a reload (or the future app) can resume it.
   onStateChange: (state, bot, testMode) => {
     if (testMode) return;
-    saveGame(state, bot);
+    void saveGame(state, bot);
   },
 });
 gameRef = game;
@@ -74,12 +75,14 @@ menu = createMenu({
   },
   hasSavedGame: () => hasSavedGame(),
   onContinue: () => {
-    const saved = loadSavedGame();
-    if (!saved) return;
-    game.setTestMode(false);
-    game.setMode({ bot: saved.bot });
-    game.loadState(saved.state);
-    menu?.hide();
+    void (async () => {
+      const saved = await loadSavedGame();
+      if (!saved) return;
+      game.setTestMode(false);
+      game.setMode({ bot: saved.bot });
+      game.loadState(saved.state);
+      menu?.hide();
+    })();
   },
 });
 app.appendChild(menu.element);
@@ -89,6 +92,12 @@ function isFaceId(value: string | null): value is FaceId {
 }
 
 applyUiOffsets();
+
+// Native shell extras (no-op in the browser build).
+if (isNativeApp()) {
+  void StatusBar.setStyle({ style: Style.Dark }).catch(() => undefined);
+  void StatusBar.setBackgroundColor({ color: '#060a14' }).catch(() => undefined);
+}
 
 // QA helpers: `?face=east` snaps the cube to a face on load; `?menu=0` skips the
 // start menu so the board can be captured directly.

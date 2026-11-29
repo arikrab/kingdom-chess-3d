@@ -109,13 +109,23 @@ and removal of the ±90° pitch limit.
   end the game.
 - **In-app How to play** screen (see v0.68) covers the rules for phones too.
 
-### Next phases (not started)
-- **Phase 6 — App packaging**: Capacitor (iOS/Android) shell around the Vite
-  build, icons/splash, safe-area + touch polish (done above), ad slot
-  (AdMob) + privacy policy/ATT/GDPR consent, store assets.
-- **Phase 7 — Multiplayer**: authoritative server, room/lobby + codes,
-  transport (WebSocket), server-side move validation via `validateMove`/
-  `isLegalMove`, serialization v2 for snapshots.
+### Phase 6 — App packaging (Capacitor) — in progress
+| Phase | Task | Acceptance | Status |
+|---|---|---|---|
+| 6.1 Capacitor shell | `@capacitor/core/cli/ios/android`, `capacitor.config.ts` (`com.arikrab.kingdoms`, `webDir: dist`), native `ios/` (SPM) + `android/` projects, npm scripts (`app:build`, `cap:sync`, `cap:ios`, `cap:android`), `.gitignore` for native build artifacts, web assets copied + synced | projects generated + `cap sync` green; web build still passes | [x] |
+| 6.2 Native storage + chrome | `@capacitor/preferences` for save/resume (localStorage fallback; legacy saves migrated), `@capacitor/status-bar` dark style, app icon + splash generated for both platforms (`resources/` + `@capacitor/assets`), README native section | app code builds; save works on web (verified) | [x] |
+| 6.3 Ads + consent | `@capacitor-community/admob` + AdMob IDs, iOS ATT prompt, GDPR/UMP consent, privacy policy, ad placement (e.g. after game over) | needs AdMob account/IDs | [ ] |
+| 6.4 Store assets + submission | screenshots/descriptions, signing (Apple $99/yr, Google $25), privacy-policy URL, age rating, TestFlight/Play internal testing | needs Xcode/Android Studio + store accounts | [ ] |
+| 6.5 Native QA | build & run on real iPhone + mid/low-end Android; check 192-piece CSS-3D frame rate, pinch-zoom, safe areas | needs Xcode + Android SDK installed | [ ] |
+
+> Environment note: this Mac currently has **no full Xcode** (only
+> CommandLineTools) and **no Android SDK/Android Studio**, so native
+> builds/runs (6.4/6.5) must happen after installing them. The shell, projects,
+> assets and plugins are generated and verified up to `cap sync`.
+
+### Phase 7 — Multiplayer (planned)
+Authoritative server, room/lobby + codes, WebSocket transport, server-side move
+validation via `validateMove`/`isLegalMove`, serialization v2 snapshots.
 
 ---
 
@@ -209,6 +219,7 @@ and removal of the ±90° pitch limit.
 | 70 | `feat(ui): knight redrawn as a traced rearing-horse silhouette (user reference)` | tsc + vitest + CDP | [x] |
 | 71 | `feat(ui): in-app How to play screen with illustrated + animated rule demos` | tsc + vitest + CDP | [x] |
 | 72 | `feat(ui): save/resume (Continue game), mobile/touch pass + pinch-zoom, resign/draw confirmation` | tsc + vitest + CDP (desktop + 390×844) | [x] |
+| 73 | `feat(app): Capacitor iOS/Android shell — config, native projects, icons/splash, Preferences storage, status bar` | tsc + vitest + cap sync + CDP (web) | [x] |
 
 ---
 
@@ -286,6 +297,7 @@ and removal of the ±90° pitch limit.
 | v0.68 | **In-app “How to play” screen** (📖 on the start menu, also from the Options footer). Ten illustrated sections with live CSS demos: the six kingdoms (cube-net picture), basic movement (piece cards + animated belt-wrap demo), a chess-vs-Kingdoms comparison table, entering Top/Bottom (portal board with black/white entry bands, locked middle rows, animated pawn), knight entry exception (gold middle-row band + animated knight), King capture → kingdom WON card (pulsing), post-win cooldown (draining pips), 4-of-6 win + 3–3 tie-break modes, controls (undo/draw/resign/settings) and strategy tips; “Open Rules & settings” button wires into the settings screen; animations respect `prefers-reduced-motion`; responsive down to phone widths. Verified: 10 sections, 10 mini boards, 4 running animations, portal tints 16/16/32, settings opens from the screen | user: rules section with pictures/video demos, differences from chess, Top/Bottom entry |
 | v0.69 | **Phase 5.4 close-out**. (1) **Save/resume**: every move/undo/mode change persists the game (`localStorage.kingdoms.save.v1`, engine serialization v2) with the bot opponent; reload shows **▶ Continue game** and restores the exact position; saves clear on game over, and rule-test scenarios never overwrite them. (2) **Mobile/touch pass**: phone viewport 390×844 — cube enlarged to `78vmin`, desktop-only corner-view buttons hidden, compact move log, plane row wraps, safe-area insets via `viewport-fit=cover`, and **two-finger pinch-to-zoom**; touch taps select pieces and drag rotates. (3) **Resign/Draw confirmation** (press once → “Confirm ⚑ resign / Confirm ½ draw” for 4 s → press again). Verified: save round-trip restores 2 moves + bot mode; pinch changes the cube transform; confirmation needs two clicks; no console errors. 175 tests, selfplay 4/4 clean | user: finish Phase 5 polish |
 | v0.70 | Phase 5 marked **complete** (5.1 win pipeline, 5.2 config rules + self-play, 5.3 docs/skills, 5.4 app-readiness polish). Next: **Phase 6 app packaging** (Capacitor + ads/store) and **Phase 7 multiplayer** (server + validation) — planned, not started | planner |
+| v0.71 | **Phase 6.1 + 6.2 — Capacitor app shell**. Installed `@capacitor/core`, `cli`, `ios`, `android` (8.6.3); `capacitor.config.ts` (`com.arikrab.kingdoms`, app name Kingdoms, `webDir: dist`, https scheme on Android, full-screen iOS); generated the native `ios/` (Swift Package Manager — no CocoaPods required) and `android/` projects; npm scripts `app:build`/`cap:sync`/`cap:ios`/`cap:android`; `.gitignore` for native build artifacts. **Native storage**: save/resume moved to `@capacitor/preferences` (durable in apps, localStorage fallback in browsers, legacy saves migrated — verified on web: `CapacitorStorage.kingdoms.save.v1`, resume restores the game). **Status bar** dark style on native. **Icon + splash**: original cube/crown art in `resources/` rendered to 1024/2732 PNGs, generated 87 Android + 10 iOS assets via `@capacitor/assets`. `cap sync` updates both platforms (Preferences/StatusBar registered in Package.swift + Gradle). Requires Xcode/Android Studio for 6.4/6.5 (not installed on this machine). 175 tests, selfplay 4/4 clean | user: start Phase 6 with Capacitor |
 
 **Design decisions (changelog):**
 - **2D boards on a CSS 3D cube, not WebGL/Three.js** — portability (Capacitor/

@@ -60,7 +60,7 @@ export function createMenu(options: {
   initialPreferences: Preferences;
   applyPreferences: (preferences: Preferences) => void;
   /** Save/resume: does a running game exist, and how to restore it. */
-  hasSavedGame: () => boolean;
+  hasSavedGame: () => Promise<boolean>;
   onContinue: () => void;
 }): MenuHandle {
   const { game, config, snapTo, resetView, setFlip, newGame } = options;
@@ -697,7 +697,10 @@ export function createMenu(options: {
   function showStart(): void {
     setPreviewMode(false);
     setArrangeMode(false);
-    continueBtn.hidden = !options.hasSavedGame();
+    continueBtn.hidden = true;
+    void options.hasSavedGame().then((hasSaved) => {
+      continueBtn.hidden = !hasSaved;
+    });
     stopTimer();
     panel.hidden = true;
     start.hidden = false;

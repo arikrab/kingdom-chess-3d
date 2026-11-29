@@ -25,6 +25,31 @@ npm run build        # typecheck + production build
 No gameplay work starts until a **visible, rotatable CSS 3D cube** with 6 empty
 8×8 boards renders and passes **User QA** (see `WORKFLOW.md`).
 
+## Native apps (Capacitor)
+
+The web build is wrapped for **iOS/Android** with Capacitor — the game UI and
+engine are unchanged; the native shell adds the app bundle, icons/splash,
+native storage and (next) ads.
+
+- Config: `capacitor.config.ts` (`com.arikrab.kingdoms`, `webDir: dist`).
+- Native projects: `ios/` (Swift Package Manager, no CocoaPods needed) and
+  `android/` — already generated, icons/splash generated, plugins synced.
+- Build the web app and copy it into both shells:
+
+```bash
+npm run app:build      # vite build + cap sync
+npm run cap:ios        # sync + open Xcode   (install Xcode first)
+npm run cap:android    # sync + open Android Studio
+```
+
+- **Save/resume** uses Capacitor Preferences on device (localStorage fallback
+  in the browser).
+- **Icons/splash**: edit `resources/icon.html` / `resources/splash.html`, run
+  `resources/render.sh`, then `npx @capacitor/assets generate --ios --android`.
+- Native builds require **Xcode** (iOS; Apple Developer $99/yr for devices/store)
+  and **Android Studio** (Google Play $25 one-time), plus signing.
+- Not wired yet: AdMob ads + ATT/GDPR consent, store metadata/screenshots.
+
 ## Art & fonts
 
 - **Piece art is original**: hand-drawn SVG silhouettes in

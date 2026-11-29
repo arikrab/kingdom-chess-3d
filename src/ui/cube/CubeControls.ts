@@ -257,6 +257,33 @@ function cornerViewDef(index: number): {
 
 const CORNER_VIEWS = CORNER_DEFS.map((_, index) => cornerViewDef(index));
 
+/**
+ * Keyboard shortcuts for the 8 multi-kingdom views. The 2x2 grid a/s/z/x
+ * follows the four corners of the Top face as seen from above (NW, NE, SW, SE);
+ * holding Shift selects the matching corner of the Bottom face.
+ */
+const CORNER_HOTKEYS: Readonly<Record<string, number>> = {
+  a: 3,
+  s: 0,
+  z: 2,
+  x: 1,
+  'shift+a': 7,
+  'shift+s': 4,
+  'shift+z': 6,
+  'shift+x': 5,
+};
+
+const CORNER_HOTKEY_LABELS: readonly string[] = [
+  'S',
+  'X',
+  'Z',
+  'A',
+  'Shift+S',
+  'Shift+X',
+  'Shift+Z',
+  'Shift+A',
+];
+
 function topFaceId(orientation: Mat3): FaceId {
   let best: FaceId = 'top';
   let bestY = Infinity;
@@ -396,19 +423,19 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
   const cornerNav = document.createElement('div');
   cornerNav.className = 'corner-nav';
   const cornerButtons: { btn: HTMLButtonElement; corner: Vec3 }[] = [];
-  for (const view of CORNER_VIEWS) {
+  CORNER_VIEWS.forEach((view, index) => {
     const btn = makeButton(view.label);
     btn.classList.add('corner-btn');
-    btn.title = `View ${view.title}`;
+    btn.title = `View ${view.title} (${CORNER_HOTKEY_LABELS[index] ?? ''})`;
     btn.addEventListener('click', () => setCornerView(view.orientation));
     cornerNav.appendChild(btn);
     cornerButtons.push({ btn, corner: view.corner });
-  }
+  });
 
   const hint = document.createElement('div');
   hint.className = 'hint';
   hint.textContent =
-    'Drag board to rotate · Shift+drag/mouse = Z roll · arrows: drag = slider, tap = 15°, double-click = 90° · tap a green edge arrow = switch to the kingdom across it';
+    'Drag board to rotate · Shift+drag = Z roll · 1-6 faces · 0 = 3D view · a/s/z/x = Top corner views · Shift+a/s/z/x = Bottom corner views · tap a green edge arrow = switch to the kingdom across it';
 
   controls.append(faceRow, toggleRow, hint);
   hud.append(brand, status, dpad, controls, cornerNav);
@@ -796,6 +823,20 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
   }
 
   function onKeyDown(event: KeyboardEvent): void {
+    const target = event.target;
+    if (
+      target instanceof HTMLElement &&
+      (target.tagName === 'INPUT' || target.tagName === 'SELECT' || target.tagName === 'TEXTAREA')
+    ) {
+      return;
+    }
+    const hotkey = CORNER_HOTKEYS[`${event.shiftKey ? 'shift+' : ''}${event.key.toLowerCase()}`];
+    if (hotkey !== undefined) {
+      const view = CORNER_VIEWS[hotkey];
+      if (view) setCornerView(view.orientation);
+      event.preventDefault();
+      return;
+    }
     const face = KEY_TO_FACE[event.key];
     if (face) {
       snapTo(face);
@@ -826,18 +867,6 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
         break;
       case 'ArrowRight':
         screenRotate('Y', amount);
-        applyOrientation(true);
-        event.preventDefault();
-        break;
-      case 'z':
-      case 'Z':
-        screenRotate('Z', amount);
-        applyOrientation(true);
-        event.preventDefault();
-        break;
-      case 'x':
-      case 'X':
-        screenRotate('Z', -amount);
         applyOrientation(true);
         event.preventDefault();
         break;

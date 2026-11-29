@@ -19,6 +19,16 @@ const PROMOTION_LETTER: Record<PieceType, string> = {
   pawn: '',
 };
 
+/** Piece letter appended to a move, e.g. `= K`, `= N`, `= P`. */
+const PIECE_LETTER: Record<PieceType, string> = {
+  king: 'K',
+  queen: 'Q',
+  rook: 'R',
+  bishop: 'B',
+  knight: 'N',
+  pawn: 'P',
+};
+
 /** Cube square label, e.g. `north` row 6 col 0 → `Na2`. */
 export function squareLabel(face: FaceId, row: number, col: number): string {
   return `${FACE_LETTER[face]}${String.fromCharCode(97 + col)}${8 - row}`;
@@ -31,13 +41,16 @@ export function squareLabel(face: FaceId, row: number, col: number): string {
  * The caller usually prefixes the piece glyph (e.g. `♞ Nb8→Na6`).
  */
 export function describeMove(move: Move): string {
-  if (move.castling === 'kingside') return '0-0';
-  if (move.castling === 'queenside') return '0-0-0';
+  if (move.castling === 'kingside') return '0-0 = K';
+  if (move.castling === 'queenside') return '0-0-0 = K';
 
   const from = squareLabel(move.from.face, move.from.row, move.from.col);
   const to = squareLabel(move.to.face, move.to.row, move.to.col);
-  const capture = move.capturedPieceId !== undefined || move.enPassant === true;
-  const promotion = move.promotion !== undefined ? `=${PROMOTION_LETTER[move.promotion]}` : '';
+  const arrow = move.capturedPieceId !== undefined || move.enPassant === true ? '×' : '→';
+  // Promotion shows the piece the Pawn becomes, e.g. `Na7→Na8 = Q`.
+  if (move.promotion !== undefined) return `${from}${arrow}${to} = ${PROMOTION_LETTER[move.promotion]}`;
   const enPassant = move.enPassant === true ? ' e.p.' : '';
-  return `${from}${capture ? '×' : '→'}${to}${promotion}${enPassant}`;
+  const letter = move.pieceType !== undefined ? PIECE_LETTER[move.pieceType] : '';
+  const suffix = letter !== '' ? ` = ${letter}` : '';
+  return `${from}${arrow}${to}${enPassant}${suffix}`;
 }

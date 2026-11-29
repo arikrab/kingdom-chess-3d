@@ -22,10 +22,11 @@ self-play harness, `docs/rules.md`, or this skill itself.
 4. **Movement**: standard pieces; belt wrap (rook/queen/king/bishop slide
    across, knight L-jumps the seam, pawns advance + wrap captures); castling,
    en passant, promotion chooser (Queen/Rook/Bishop/Knight).
-5. **Top/Bottom entry/exit**: own starting side only until the kingdom
-   unlocks — Black ranks 7-8 (rows 0-1), White ranks 1-2 (rows 6-7); after the
-   unlock (14 moves made in that kingdom OR 80 total plies, config defaults)
-   the other side opens too.
+5. **Top/Bottom entry/exit**: both colours may enter either face; until a
+   kingdom unlocks a piece may only land on its own starting rows of that face
+   — Black ranks 7-8 (rows 0-1), White ranks 1-2 (rows 6-7); after the unlock
+   (14 moves made in that kingdom OR 80 total plies, config defaults) any row
+   opens. Exits mirror this on the belt.
 6. **Knight exception**: Knights may enter Top/Bottom only on the middle rows
    3-5 until the same 14/80 unlock, after which edge rows open.
 7. **Backward-capture lock**: no backward captures out of Top/Bottom onto the

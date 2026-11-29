@@ -47,13 +47,14 @@ Standard chess pieces with cube rules:
 - **Promotion**: chooser — Queen / Rook / Bishop / Knight.
 
 ## Top/Bottom entry & exit
-Pieces enter or exit the Top/Bottom kingdoms only through their **own starting
-side** until that kingdom unlocks:
+Both colours may enter **either** Top or Bottom. Until a kingdom unlocks, a
+piece may only land on its **own starting rows** of that face:
 
-- **Black's side is Top**: ranks 7-8 (rows 0-1). **White's side is Bottom**:
-  ranks 1-2 (rows 6-7).
+- **Black side**: ranks 7-8 (rows 0-1). **White side**: ranks 1-2 (rows 6-7).
 - **Unlock**: 14 moves made in that kingdom **or** 80 total plies, whichever
-  comes first (**config defaults**) — after the unlock the other side opens too.
+  comes first (**config defaults**) — after the unlock any row is open.
+- Exits mirror this: before the unlock a piece leaving Top/Bottom may only step
+  onto its own starting rows of the belt; after the unlock any row is allowed.
 - Pawns never enter Top/Bottom.
 
 **Knight exception**: Knights may enter Top/Bottom only on the **middle rows

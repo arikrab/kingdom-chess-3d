@@ -49,11 +49,15 @@ describe('rook (extends across the ring)', () => {
     expect(d.has(squareKey({ face: 'west', row: 4, col: 7 }))).toBe(true);
   });
 
-  it('slides vertically but is walled by Top/Bottom rims', () => {
+  it('slides vertically and enters Top on its own rows (not the opponent side)', () => {
     const d = dests(stateWith([[from, piece('r', 'rook', 'white', 'north')]]), from);
     expect(d.has(squareKey({ face: 'north', row: 0, col: 4 }))).toBe(true);
     expect(d.has(squareKey({ face: 'north', row: 7, col: 4 }))).toBe(true);
-    expect([...d].some((k) => k.startsWith('top:'))).toBe(false);
+    // White may enter the Top on its own rows (6-7)…
+    expect(d.has(squareKey({ face: 'top', row: 7, col: 4 }))).toBe(true);
+    expect(d.has(squareKey({ face: 'top', row: 6, col: 4 }))).toBe(true);
+    // …but not the Black side of the Top before the unlock.
+    expect(d.has(squareKey({ face: 'top', row: 0, col: 4 }))).toBe(false);
   });
 
   it('cannot land on its own piece (but may go around the ring the other way)', () => {
@@ -270,11 +274,28 @@ describe('Top/Bottom entry from the belt', () => {
     expect(moves.some((m) => m.to.face === 'top' && m.to.row === 3 && m.to.col === 0)).toBe(true);
   });
 
-  it('does not let a White Rook enter Top (wrong side)', () => {
-    const from: Square = { face: 'north', row: 1, col: 4 };
+  it('lets a White Rook enter Top on its own side before the unlock', () => {
+    const from: Square = { face: 'north', row: 0, col: 4 };
     const state = stateWith([[from, piece('rk', 'rook', 'white', 'north')]]);
     const moves = generateMoves(state, from, OPEN);
+    expect(moves.some((m) => m.to.face === 'top' && m.to.row === 7 && m.to.col === 4)).toBe(true);
+  });
+
+  it('blocks a Black Rook from crossing onto the White side of Top before unlock', () => {
+    const from: Square = { face: 'north', row: 0, col: 4 };
+    const state = stateWith([[from, piece('rk', 'rook', 'black', 'north')]]);
+    const moves = generateMoves(state, from, OPEN);
     expect(moves.some((m) => m.to.face === 'top')).toBe(false);
+  });
+
+  it('lets a Black Queen enter the Bottom on Black side before the unlock', () => {
+    // Reported bug: black Queen on Ne1 could not step down into the Bottom.
+    const from: Square = { face: 'north', row: 7, col: 4 };
+    const state = stateWith([[from, piece('bq', 'queen', 'black', 'north')]]);
+    const moves = generateMoves(state, from, OPEN);
+    expect(moves.some((m) => m.to.face === 'bottom' && m.to.row === 0 && m.to.col === 4)).toBe(
+      true,
+    );
   });
 });
 

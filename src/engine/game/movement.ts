@@ -79,11 +79,11 @@ export function canEnterTopBottom(
       pliesPlayed(state) >= config.knightEdgeUnlockTotalPlies
     );
   }
-  const ownSide = piece.owner === 'white' ? 'bottom' : 'top';
-  if (to.face !== ownSide) return false;
-  // Before the Top/Bottom unlock a piece may only enter on its own starting
-  // side of that face (Black ranks 7-8 = rows 0-1, White ranks 1-2 = rows 6-7).
-  // This stops the opponent from crossing straight onto the far King's edge.
+  // Both colours may enter either Top or Bottom. Until the kingdom unlocks a
+  // piece may only land on its own starting rows of that face (Black ranks 7-8
+  // = rows 0-1, White ranks 1-2 = rows 6-7); after the unlock any row is open.
+  // This still stops the opponent from crossing straight onto the far King's
+  // edge, while letting e.g. a black Queen enter the Bottom on Black's side.
   if (!config.sameSideEntryUntilUnlock) return true;
   const boardMoves = state.kingdoms[to.face]?.movesMade ?? 0;
   const unlocked =

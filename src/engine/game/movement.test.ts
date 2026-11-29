@@ -73,15 +73,20 @@ describe('Top/Bottom entry rule', () => {
   const blackRook: Piece = { id: 'br', type: 'rook', owner: 'black', originKingdomId: 'north' };
   const whitePawn: Piece = { id: 'wp', type: 'pawn', owner: 'white', originKingdomId: 'north' };
 
-  it('lets White enter Bottom but not Top', () => {
+  it('lets White enter either Top or Bottom on its own rows', () => {
     const state = createBlankGameState();
     expect(canEnterTopBottom(state, whiteRook, { face: 'bottom', row: 7, col: 0 })).toBe(true);
+    expect(canEnterTopBottom(state, whiteRook, { face: 'top', row: 7, col: 0 })).toBe(true);
+    // The opponent (Black) side of either face stays closed until the unlock.
     expect(canEnterTopBottom(state, whiteRook, { face: 'top', row: 0, col: 0 })).toBe(false);
+    expect(canEnterTopBottom(state, whiteRook, { face: 'bottom', row: 0, col: 0 })).toBe(false);
   });
 
-  it('lets Black enter Top but not Bottom', () => {
+  it('lets Black enter either Top or Bottom on its own rows', () => {
     const state = createBlankGameState();
     expect(canEnterTopBottom(state, blackRook, { face: 'top', row: 0, col: 0 })).toBe(true);
+    expect(canEnterTopBottom(state, blackRook, { face: 'bottom', row: 0, col: 0 })).toBe(true);
+    expect(canEnterTopBottom(state, blackRook, { face: 'top', row: 7, col: 0 })).toBe(false);
     expect(canEnterTopBottom(state, blackRook, { face: 'bottom', row: 7, col: 0 })).toBe(false);
   });
 
@@ -171,9 +176,9 @@ describe('Top/Bottom entry rule (config overrides)', () => {
     );
     // …whereas the default same-side rule still forbids it.
     expect(canEnterTopBottom(state, whiteRook, { face: 'bottom', row: 0, col: 0 })).toBe(false);
-    // The face itself is still side-owned: White never enters Top.
+    // With the rule off, either face is open on any row.
     expect(canEnterTopBottom(state, whiteRook, { face: 'top', row: 0, col: 0 }, openSides)).toBe(
-      false,
+      true,
     );
   });
 
@@ -185,7 +190,7 @@ describe('Top/Bottom entry rule (config overrides)', () => {
     );
     expect(canEnterTopBottom(state, blackRook, { face: 'top', row: 7, col: 0 })).toBe(false);
     expect(canEnterTopBottom(state, blackRook, { face: 'bottom', row: 7, col: 0 }, openSides)).toBe(
-      false,
+      true,
     );
   });
 });

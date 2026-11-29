@@ -819,3 +819,43 @@ body {
 .hud-gear:hover {
   opacity: 1;
 }
+
+/* Phones / small tablets: bigger cube, no desktop-only view buttons. */
+@media (max-width: 760px), (pointer: coarse) {
+  :root {
+    --face-size: min(78vmin, 520px);
+  }
+
+  .corner-btn {
+    display: none !important;
+  }
+
+  .hint {
+    display: none;
+  }
+
+  .controls {
+    bottom: calc(max(10px, env(safe-area-inset-bottom)) + 4px);
+    padding-left: max(8px, env(safe-area-inset-left));
+    padding-right: max(8px, env(safe-area-inset-right));
+  }
+
+  .brand {
+    top: calc(10px + env(safe-area-inset-top));
+    left: calc(10px + env(safe-area-inset-left));
+  }
+
+  .status {
+    top: calc(10px + env(safe-area-inset-top));
+    right: calc(10px + env(safe-area-inset-right));
+    max-width: 52vw;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .hud-gear {
+    top: calc(40px + env(safe-area-inset-top));
+    right: calc(10px + env(safe-area-inset-right));
+  }
+}

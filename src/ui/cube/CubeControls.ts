@@ -361,6 +361,9 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
   let lastY = 0;
   let shiftLast: { x: number; y: number } | null = null;
   let activeFace: FaceId | null = null;
+  const activePointers = new Map<number, { x: number; y: number }>();
+  let pinchStartDistance = 0;
+  let pinchStartZoom = 1;
   let downSquare: Square | null = null;
   let downStartX = 0;
   let downStartY = 0;
@@ -921,6 +924,21 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
   // ---- board drag + Shift+mouse rotate ----
   function onPointerDown(event: PointerEvent): void {
     if (event.pointerType === 'mouse' && event.button !== 0) return;
+    scene.setPointerCapture(event.pointerId);
+    activePointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (activePointers.size === 2) {
+      // Two fingers: pinch to zoom, no drag/tap.
+      dragging = false;
+      downSquare = null;
+      const points = [...activePointers.values()];
+      const first = points[0];
+      const second = points[1];
+      pinchStartDistance =
+        first && second ? Math.hypot(first.x - second.x, first.y - second.y) : 0;
+      pinchStartZoom = zoom;
+      event.preventDefault();
+      return;
+    }
     clearCornerActive();
     dragging = true;
     lastX = event.clientX;
@@ -930,12 +948,28 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
     downStartY = event.clientY;
     activeFace = null;
     setAutoRotate(false);
-    scene.setPointerCapture(event.pointerId);
     applyOrientation(false);
     event.preventDefault();
   }
 
   function onPointerMove(event: PointerEvent): void {
+    if (activePointers.has(event.pointerId)) {
+      activePointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    }
+    if (activePointers.size === 2 && pinchStartDistance > 0) {
+      const points = [...activePointers.values()];
+      const first = points[0];
+      const second = points[1];
+      if (first && second) {
+        const distance = Math.hypot(first.x - second.x, first.y - second.y);
+        zoom = Math.min(
+          MAX_ZOOM,
+          Math.max(MIN_ZOOM, pinchStartZoom * (distance / pinchStartDistance)),
+        );
+        applyOrientation(false);
+      }
+      return;
+    }
     if (dragging) {
       const dx = event.clientX - lastX;
       const dy = event.clientY - lastY;
@@ -977,7 +1011,14 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
   }
 
   function onPointerUp(event: PointerEvent): void {
-    if (!dragging) return;
+    activePointers.delete(event.pointerId);
+    if (activePointers.size < 2) pinchStartDistance = 0;
+    if (!dragging) {
+      if (scene.hasPointerCapture(event.pointerId)) {
+        scene.releasePointerCapture(event.pointerId);
+      }
+      return;
+    }
     dragging = false;
     const moved = Math.hypot(event.clientX - downStartX, event.clientY - downStartY);
     const tapped = downSquare;

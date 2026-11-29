@@ -92,7 +92,30 @@ and removal of the ±90° pitch limit.
 | 5.1 Win pipeline | `win.ts` + applyMove/turn wiring: king capture → kingdom `WON` + `capturedKings` + cooldown (Pawn/King guest exception); 4-of-6 win; 3-3 tie-break (`DRAW` / `SUDDEN_DEATH_FIRST_KING` / `SUDDEN_DEATH_ALL_KINGS`, 0-Kings immediate loss); per-cycle cooldown decrement; no-moves → draw | state → winner | `npm test` win branches green, 112 existing tests stay green | Engine Coder |
 | 5.2 Config-driven entry rules + self-play harness | config fields (14/80 defaults, same-side entry/exit, backward-capture lock) threaded through `canEnterTopBottom`/movegen; `setup.ts` (`createStandardSetup`, demo re-export); `src/engine/ai/selfplay.ts` + `npm run selfplay` (≥40 plies per difficulty, per-ply invariants, 0 violations) | config → rules | `npm test` + `npm run selfplay` green | Config Engineer + Self-Play Verifier |
 | 5.3 Docs/skills | `docs/rules.md` canonical rules; `kingdoms-rules-conformance` skill; vitest gate + roles/plan updates | — → docs | docs match engine; skills load in DSH | Rules Auditor |
-| 5.4 Improvements before app/multiplayer | polish + fixes before Capacitor/Tauri app and online multiplayer | — → app-ready | tbd | Planner |
+| 5.4 Improvements before app/multiplayer | polish + fixes before Capacitor/Tauri app and online multiplayer | — → app-ready | `typecheck` + tests + CDP verified | Planner (lead) |
+
+**Phase 5.4 delivered** (app-readiness polish):
+- **Save/resume**: the running game (state + bot opponent) is persisted to
+  `localStorage` after every move/undo/mode change (`src/ui/game/save.ts`,
+  engine `serializeGameState` v2), cleared on game over, and offered as
+  **▶ Continue game** on the start menu. Rule-test scenarios never overwrite it.
+- **Mobile/touch pass**: phone viewport (390×844) verified — bigger cube
+  (`78vmin`), desktop-only corner-view buttons hidden, compact move log, wrapping
+  plane-button rows, safe-area insets (`viewport-fit=cover`), and
+  **two-finger pinch-to-zoom** on the cube. Tap-to-select and drag-to-rotate
+  work with touch events.
+- **Resign / Draw confirmation**: first press becomes *Confirm ⚑ resign /
+  Confirm ½ draw* (4 s window), second press executes — a mis-tap can no longer
+  end the game.
+- **In-app How to play** screen (see v0.68) covers the rules for phones too.
+
+### Next phases (not started)
+- **Phase 6 — App packaging**: Capacitor (iOS/Android) shell around the Vite
+  build, icons/splash, safe-area + touch polish (done above), ad slot
+  (AdMob) + privacy policy/ATT/GDPR consent, store assets.
+- **Phase 7 — Multiplayer**: authoritative server, room/lobby + codes,
+  transport (WebSocket), server-side move validation via `validateMove`/
+  `isLegalMove`, serialization v2 for snapshots.
 
 ---
 
@@ -185,6 +208,7 @@ and removal of the ±90° pitch limit.
 | 69 | `feat(ui): original SVG piece art (replaces system-font Unicode glyphs)` | tsc + vitest + CDP | [x] |
 | 70 | `feat(ui): knight redrawn as a traced rearing-horse silhouette (user reference)` | tsc + vitest + CDP | [x] |
 | 71 | `feat(ui): in-app How to play screen with illustrated + animated rule demos` | tsc + vitest + CDP | [x] |
+| 72 | `feat(ui): save/resume (Continue game), mobile/touch pass + pinch-zoom, resign/draw confirmation` | tsc + vitest + CDP (desktop + 390×844) | [x] |
 
 ---
 
@@ -260,6 +284,8 @@ and removal of the ±90° pitch limit.
 | v0.66 | **Original piece art**: board pieces are no longer OS-font Unicode glyphs (♚♛♜♝♞♟ on the system font stack, different on every platform). They are now hand-drawn **SVG silhouettes** in `src/ui/game/pieceIcons.ts` — one 100×100 viewBox per piece, `fill="currentColor"` so White (#f6f9ff) and Black (#0a101c) share icons, drop-shadow separation on both square colours. Zero third-party art/fonts → fully owned and commercially safe. Bootstrap typography continues to use the system font stack (no webfonts). README gained an "Art & fonts" note. Verified visually on the north (black) and south (white) faces; fixed an initial missing `fill="currentColor"` that painted White pieces black | user: where did the fonts come from? create your own |
 | v0.67 | The knight art is now a **rearing-horse silhouette traced from the owner's reference photo**: a small Node tracer (`.tmp/horse/trace.mjs`, not committed) decodes the BMP, thresholds the dark horse, takes the largest connected component, extracts marching-squares contours (outer + holes), splits/ simplifies each loop with RDP and normalises it into the 100×100 piece viewBox (`fill-rule="evenodd"`, ~2.4 KB path). Fitted width-first and seated on the piece baseline so it reads as a rearing horse on every square. README notes the silhouette is traced from a reference — redraw before commercial release if that photo isn't owned/licensed. 175 tests, selfplay 4/4 clean | user: “fontify this horse, I don't like what you did” |
 | v0.68 | **In-app “How to play” screen** (📖 on the start menu, also from the Options footer). Ten illustrated sections with live CSS demos: the six kingdoms (cube-net picture), basic movement (piece cards + animated belt-wrap demo), a chess-vs-Kingdoms comparison table, entering Top/Bottom (portal board with black/white entry bands, locked middle rows, animated pawn), knight entry exception (gold middle-row band + animated knight), King capture → kingdom WON card (pulsing), post-win cooldown (draining pips), 4-of-6 win + 3–3 tie-break modes, controls (undo/draw/resign/settings) and strategy tips; “Open Rules & settings” button wires into the settings screen; animations respect `prefers-reduced-motion`; responsive down to phone widths. Verified: 10 sections, 10 mini boards, 4 running animations, portal tints 16/16/32, settings opens from the screen | user: rules section with pictures/video demos, differences from chess, Top/Bottom entry |
+| v0.69 | **Phase 5.4 close-out**. (1) **Save/resume**: every move/undo/mode change persists the game (`localStorage.kingdoms.save.v1`, engine serialization v2) with the bot opponent; reload shows **▶ Continue game** and restores the exact position; saves clear on game over, and rule-test scenarios never overwrite them. (2) **Mobile/touch pass**: phone viewport 390×844 — cube enlarged to `78vmin`, desktop-only corner-view buttons hidden, compact move log, plane row wraps, safe-area insets via `viewport-fit=cover`, and **two-finger pinch-to-zoom**; touch taps select pieces and drag rotates. (3) **Resign/Draw confirmation** (press once → “Confirm ⚑ resign / Confirm ½ draw” for 4 s → press again). Verified: save round-trip restores 2 moves + bot mode; pinch changes the cube transform; confirmation needs two clicks; no console errors. 175 tests, selfplay 4/4 clean | user: finish Phase 5 polish |
+| v0.70 | Phase 5 marked **complete** (5.1 win pipeline, 5.2 config rules + self-play, 5.3 docs/skills, 5.4 app-readiness polish). Next: **Phase 6 app packaging** (Capacitor + ads/store) and **Phase 7 multiplayer** (server + validation) — planned, not started | planner |
 
 **Design decisions (changelog):**
 - **2D boards on a CSS 3D cube, not WebGL/Three.js** — portability (Capacitor/

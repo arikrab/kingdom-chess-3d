@@ -83,6 +83,12 @@ export function createGameController(options: {
   /** Game-over overlay actions. */
   onRematch?: () => void;
   onMainMenu?: () => void;
+  /** Notified after every state change (for save/resume). */
+  onStateChange?: (
+    state: GameState,
+    bot: { color: PlayerColor; difficulty: BotDifficulty } | null,
+    testMode: boolean,
+  ) => void;
 }): GameController {
   const { cube } = options;
   let config = options.config;
@@ -92,6 +98,10 @@ export function createGameController(options: {
   let resultReason: 'resignation' | 'draw' | null = null;
   let bot: { color: PlayerColor; difficulty: BotDifficulty } | null = options.bot ?? null;
   let botThinking = false;
+
+  function notifyStateChange(): void {
+    options.onStateChange?.(state, bot, testMode);
+  }
   let botTimer: number | undefined;
   let testMode = false;
   let selected: Square | null = null;
@@ -125,14 +135,14 @@ export function createGameController(options: {
   drawBtn.dataset.arrange = 'game:draw';
   drawBtn.textContent = '½ Draw';
   drawBtn.title = 'Both players agree to a draw (2-player games only)';
-  drawBtn.addEventListener('click', () => agreeDrawNow());
+  drawBtn.addEventListener('click', () => requestConfirm('draw'));
   const resignBtn = document.createElement('button');
   resignBtn.type = 'button';
   resignBtn.className = 'action-btn action-btn-danger';
   resignBtn.dataset.arrange = 'game:resign';
   resignBtn.textContent = '⚑ Resign';
   resignBtn.title = 'Resign the game';
-  resignBtn.addEventListener('click', () => resignNow());
+  resignBtn.addEventListener('click', () => requestConfirm('resign'));
   gameActions.append(drawBtn, resignBtn);
   element.append(logHead, turnBadge, gameActions, list);
 
@@ -165,9 +175,39 @@ export function createGameController(options: {
     return FACE_IDS.filter((face) => state.kingdoms[face]?.winner === color).length;
   }
 
+  // Resign / Draw ask for a second click (a mis-tap should not end the game).
+  let pendingConfirm: 'resign' | 'draw' | null = null;
+  let confirmTimer: number | undefined;
+
+  function resetConfirm(): void {
+    if (confirmTimer !== undefined) window.clearTimeout(confirmTimer);
+    confirmTimer = undefined;
+    pendingConfirm = null;
+    drawBtn.textContent = '½ Draw';
+    resignBtn.textContent = '⚑ Resign';
+    drawBtn.classList.remove('is-confirming');
+    resignBtn.classList.remove('is-confirming');
+  }
+
+  function requestConfirm(kind: 'resign' | 'draw'): void {
+    if (pendingConfirm === kind) {
+      resetConfirm();
+      if (kind === 'resign') resignNow();
+      else agreeDrawNow();
+      return;
+    }
+    resetConfirm();
+    pendingConfirm = kind;
+    const button = kind === 'resign' ? resignBtn : drawBtn;
+    button.textContent = kind === 'resign' ? 'Confirm ⚑ resign' : 'Confirm ½ draw';
+    button.classList.add('is-confirming');
+    confirmTimer = window.setTimeout(resetConfirm, 4000);
+  }
+
   function renderActions(): void {
     // The bot never agrees to a draw, so Draw is a 2-player-only action.
     drawBtn.hidden = bot !== null;
+    resetConfirm();
   }
 
   function finishWithResult(): void {
@@ -184,6 +224,7 @@ export function createGameController(options: {
     renderTurn();
     renderGameOver(false);
     renderUndo();
+    notifyStateChange();
   }
 
   function agreeDrawNow(): void {
@@ -694,6 +735,7 @@ export function createGameController(options: {
       showWinToast('♚ King captured — that kingdom is won!');
     }
     renderKingdomOwners();
+    notifyStateChange();
     // Game over from the win pipeline, or from a side having no legal moves.
     // In rule-test mode the overlay is reserved for real match wins (a sparse
     // demo position that leaves the opponent with no moves is not a real draw).
@@ -771,11 +813,11 @@ export function createGameController(options: {
       renderUnlockCounters();
       renderKingdomCooldowns();
       renderPortals();
-    renderKingdomCooldowns();
       highlight();
       renderUndo();
       renderActions();
       scheduleBot();
+      notifyStateChange();
     },
     playMove: (move: Move) => applyAndRender(move),
     setMode: (mode: { bot: { color: PlayerColor; difficulty: BotDifficulty } | null }) => {
@@ -788,6 +830,7 @@ export function createGameController(options: {
       renderUndo();
       renderActions();
       scheduleBot();
+      notifyStateChange();
     },
     setTestMode: (enabled: boolean) => {
       testMode = enabled;

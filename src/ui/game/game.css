@@ -400,3 +400,53 @@
   border-color: rgba(255, 120, 120, 0.75);
 }
 
+
+/* Compact move log + overlays on phones. */
+@media (max-width: 760px) {
+  .move-log {
+    top: calc(52px + env(safe-area-inset-top));
+    left: calc(8px + env(safe-area-inset-left));
+    width: 148px;
+    max-height: 32vh;
+    padding: 8px;
+    font-size: 10.5px;
+  }
+
+  .move-log-title {
+    font-size: 9px;
+    letter-spacing: 0.14em;
+  }
+
+  .turn-badge {
+    font-size: 10px;
+    padding: 4px 8px;
+  }
+
+  .undo-btn,
+  .action-btn {
+    font-size: 10px;
+    padding: 4px 6px;
+  }
+
+  .move-log-list {
+    font-size: 10px;
+    max-height: 96px;
+  }
+
+  .game-over-card {
+    min-width: min(300px, 92vw);
+    padding: 20px 18px;
+  }
+
+  .game-over-title {
+    font-size: 22px;
+  }
+}
+
+/* Two-step confirmation for Draw / Resign */
+.action-btn.is-confirming {
+  border-color: rgba(255, 150, 120, 0.95);
+  color: #fff4ef;
+  background: rgba(120, 32, 24, 0.95);
+  box-shadow: 0 0 12px rgba(255, 120, 90, 0.4);
+}

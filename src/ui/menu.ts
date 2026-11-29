@@ -59,6 +59,9 @@ export function createMenu(options: {
   applySettings: (settings: GameSettings) => void;
   initialPreferences: Preferences;
   applyPreferences: (preferences: Preferences) => void;
+  /** Save/resume: does a running game exist, and how to restore it. */
+  hasSavedGame: () => boolean;
+  onContinue: () => void;
 }): MenuHandle {
   const { game, config, snapTo, resetView, setFlip, newGame } = options;
   let activeConfig: GameConfig = config;
@@ -74,7 +77,8 @@ export function createMenu(options: {
     el('div', 'menu-sub', 'Cube Chess · 6 kingdoms · 2 players'),
   );
   const actions = el('div', 'menu-actions');
-  const twoPlayerBtn = el('button', 'menu-btn menu-btn-primary', '👥  2 Players (local)');
+  const continueBtn = el('button', 'menu-btn menu-btn-primary', '▶  Continue game');
+  const twoPlayerBtn = el('button', 'menu-btn', '👥  2 Players (local)');
   const botBtn = el('button', 'menu-btn', '🤖  Play vs Bot');
   const testBtn = el('button', 'menu-btn', '🧪  Test the rules');
   const rulesBtn = el('button', 'menu-btn', '📖  How to play');
@@ -82,7 +86,7 @@ export function createMenu(options: {
   const optionsBtn = el('button', 'menu-btn', '🎛  Options & keys');
   const multiBtn = el('button', 'menu-btn', '🌐  Multiplayer (soon)');
   multiBtn.disabled = true;
-  actions.append(twoPlayerBtn, botBtn, testBtn, rulesBtn, settingsBtn);
+  actions.append(continueBtn, twoPlayerBtn, botBtn, testBtn, rulesBtn, settingsBtn);
   if (supportsOptionsUi()) actions.append(optionsBtn);
   actions.append(multiBtn);
   start.append(
@@ -532,6 +536,7 @@ export function createMenu(options: {
     renderOptions();
   }
 
+  continueBtn.addEventListener('click', () => options.onContinue());
   optionsBtn.addEventListener('click', showOptions);
   optionsRules.addEventListener('click', showRules);
   rulesBtn.addEventListener('click', showRules);
@@ -692,6 +697,7 @@ export function createMenu(options: {
   function showStart(): void {
     setPreviewMode(false);
     setArrangeMode(false);
+    continueBtn.hidden = !options.hasSavedGame();
     stopTimer();
     panel.hidden = true;
     start.hidden = false;

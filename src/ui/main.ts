@@ -11,6 +11,7 @@ import { createMenu } from './menu';
 import { buildConfig, loadSettings, saveSettings } from './settings';
 import { loadPreferences } from './preferences';
 import { applyUiOffsets } from './arrange';
+import { hasSavedGame, loadSavedGame, saveGame } from './game/save';
 import type { MenuHandle } from './menu';
 import './cube/cube.css';
 import './game/game.css';
@@ -38,6 +39,11 @@ const game = createGameController({
   onMove: (move) => controls?.highlightPlane(move.to.face),
   onRematch: () => { gameRef?.setTestMode(false); gameRef?.loadState(createDemoGame()); },
   onMainMenu: () => menu?.show(),
+  // Persist the running game so a reload (or the future app) can resume it.
+  onStateChange: (state, bot, testMode) => {
+    if (testMode) return;
+    saveGame(state, bot);
+  },
 });
 gameRef = game;
 app.appendChild(game.element);
@@ -65,6 +71,15 @@ menu = createMenu({
   initialPreferences,
   applyPreferences: (next) => {
     controls?.applyPreferences(next);
+  },
+  hasSavedGame: () => hasSavedGame(),
+  onContinue: () => {
+    const saved = loadSavedGame();
+    if (!saved) return;
+    game.setTestMode(false);
+    game.setMode({ bot: saved.bot });
+    game.loadState(saved.state);
+    menu?.hide();
   },
 });
 app.appendChild(menu.element);

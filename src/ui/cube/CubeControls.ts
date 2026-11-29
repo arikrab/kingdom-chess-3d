@@ -430,44 +430,28 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
       return { x: frame.originX + qx * scale, y: frame.originY + qy * scale };
     };
 
-    const points = cornerButtons.map((entry) =>
-      project({
+    const clamp = (value: number, min: number, max: number): number =>
+      Math.min(max, Math.max(min, value));
+    const marginX = 34;
+    const marginTop = 26;
+    // Keep the bottom-corner buttons above the plane switcher / auto-rotate row.
+    const marginBottom = 170;
+    cornerButtons.forEach((entry) => {
+      const point = project({
         x: entry.corner.x * frame.half,
         y: entry.corner.y * frame.half,
         z: entry.corner.z * frame.half,
-      }),
-    );
-    let minX = Infinity;
-    let maxX = -Infinity;
-    let minY = Infinity;
-    let maxY = -Infinity;
-    for (const point of points) {
-      minX = Math.min(minX, point.x);
-      maxX = Math.max(maxX, point.x);
-      minY = Math.min(minY, point.y);
-      maxY = Math.max(maxY, point.y);
-    }
-    if (!Number.isFinite(minX) || !Number.isFinite(minY)) return;
-    const left = Math.max(40, minX - 42);
-    const right = Math.min(window.innerWidth - 40, maxX + 42);
-    const top = Math.max(70, minY + 20);
-    const bottom = Math.min(window.innerHeight - 150, maxY - 10);
-    const span = Math.max(80, bottom - top);
-    const columns: { left: number[]; right: number[] } = { left: [], right: [] };
-    points.forEach((point, index) => {
-      const side = point.x < frame.centerX ? 'left' : 'right';
-      columns[side].push(index);
-    });
-    for (const side of ['left', 'right'] as const) {
-      const indices = columns[side].sort((a, b) => (points[a]?.y ?? 0) - (points[b]?.y ?? 0));
-      indices.forEach((cornerIndex, slot) => {
-        const entry = cornerButtons[cornerIndex];
-        if (!entry) return;
-        const y = top + (span * (slot + 1)) / (indices.length + 1);
-        entry.btn.style.left = `${side === 'left' ? left : right}px`;
-        entry.btn.style.top = `${y}px`;
       });
-    }
+      const dx = point.x - frame.centerX;
+      const dy = point.y - frame.centerY;
+      const distance = Math.hypot(dx, dy) || 1;
+      // Push just past the 48px edge shifters so the button sits in the gap.
+      const push = 52;
+      const x = point.x + (dx / distance) * push;
+      const y = point.y + (dy / distance) * push;
+      entry.btn.style.left = `${clamp(x, marginX, window.innerWidth - marginX)}px`;
+      entry.btn.style.top = `${clamp(y, marginTop, window.innerHeight - marginBottom)}px`;
+    });
   }
 
   function followLayout(durationMs: number): void {

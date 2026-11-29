@@ -159,6 +159,12 @@ and removal of the ±90° pitch limit.
 | 43 | `fix(engine): Knights may only enter Top/Bottom on middle rows until the edge unlock (blocks Ng8->Te1 King grab) + regression test` | tsc + vitest | [x] |
 | 44 | `fix(engine): Top/Bottom entries before unlock must land on the same-colour side (blocks Black King Ne8->Te1 White-side capture) + regression tests` | tsc + vitest | [x] |
 | 45 | `fix(engine,ui): same-colour-side exit from Top/Bottom (blocks Black King Be8->Ne1) + stalemate/no-moves draw detection + self-play test` | tsc + vitest + build | [x] |
+| 46 | `feat(engine): win pipeline (king capture → kingdom WON + cooldown, 4-of-6, 3-3 tie-breaks, stalemate) + 20 tests` | tsc + vitest | [x] |
+| 47 | `docs: canonical rules + kingdoms-rules-conformance skill + workflow roles` | docs | [x] |
+| 48 | `feat(ui): game-over overlay, kingdom-ownership marks, cooldown dimming, move-log side prefix` | tsc + vitest + CDP | [x] |
+| 49 | `refactor(engine): config-driven Top/Bottom entry rules (thresholds + toggles, defaults preserved) + 13 tests` | tsc + vitest | [x] |
+| 50 | `feat(engine): standard setup in engine + seeded bot RNG + self-play conformance harness (npm run selfplay)` | tsc + vitest + selfplay | [x] |
+| 51 | `feat(ui): 4-kingdom win scenario + test-mode overlay suppression` | tsc + vitest + CDP | [x] |
 
 ---
 
@@ -211,6 +217,10 @@ and removal of the ±90° pitch limit.
 | v0.43 | Fixed an impossible-feeling move (black Ng8 jumping onto the Top face's rank 1 to grab the White King on turn 2): Knights may now only enter Top/Bottom on the middle ranks (3-5) until the 14-board-move / 80-ply edge unlock, on both sides. Regression test for the exact Ng8->Te1 move (106 tests). Knight-entry scenario now runs after the unlock | user: Nd2->Nd4 / Ng8->Te1 x should be impossible |
 | v0.44 | Fixed the same class of breach for non-Knights (Black King Ne8 stepping across to the Top face's White-side e1 and capturing the White King). Before the Top/Bottom unlock a piece may only enter on its OWN starting side of that face (Black ranks 7-8 = rows 0-1, White ranks 1-2 = rows 6-7); the opponent side opens only after 14 moves in that kingdom or 80 total plies. 2 regression tests (109) | user: other side can't automatically capture, a play/unlock is needed |
 | v0.45 | Closed the mirror breach: a piece EXITING Top/Bottom onto the belt must also land on its own starting side until the source kingdom unlocks (blocks Black King Be8->Ne1 grabbing the North rank-1 King). Added `hasLegalMoves` + UI 'No legal moves — game over (draw)' detection (bot/self-play can reach a no-move position), and a deterministic 80-ply bot-vs-bot self-play test. 3 regression tests (112) | user: same rules on the bottom, play against yourself, check errors after the game |
+| v0.46 | Replan: rule-conformance audit + agent team (win-engine, config-eng, selfplay-eng, skills-maintainer). New `kingdoms-rules-conformance` skill + canonical `docs/rules.md`; WORKFLOW roles + phases refreshed | user: replan, agents & skills |
+| v0.47 | Win pipeline: King capture wins its kingdom point + CapturedKingRecord + 5-cycle cooldown (guest Pawn/King exception); first to 4 of 6 wins; 3-3 tie-break DRAW / SUDDEN_DEATH_FIRST_KING / SUDDEN_DEATH_ALL_KINGS with 0-Kings immediate loss; stalemate = draw; `GAME_STATE_VERSION` 2 + `tieBreakActive`. 132 tests | rule conformance |
+| v0.48 | Config-driven entry rules: `knightEdgeUnlockBoardMoves`, `knightEdgeUnlockTotalPlies`, `sameSideEntryUntilUnlock`, `backwardCaptureLock` (defaults preserve 14/80 + same-side + lock behaviour) + 13 override tests (150 tests) | rules config |
+| v0.49 | Self-play conformance: setup moved into the engine (`createStandardSetup`, 192 pieces/12 Kings), seeded bot RNG, `npm run selfplay` harness checking per-ply invariants + entry/exit + cooldown + win consistency. Reports: easy 60 plies/1 cap, medium 50/27 (1 kingdom each), hard 40/0, extreme 40/7 — **0 violations each**, deterministic. UI: game-over overlay (winner/draw + kingdom score + rematch), kingdom-ownership marks, cooldown dimming, 4-kingdom win test scenario. 152 tests | user: play against yourself & check all rules |
 
 **Design decisions (changelog):**
 - **2D boards on a CSS 3D cube, not WebGL/Three.js** — portability (Capacitor/

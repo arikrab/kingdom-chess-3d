@@ -208,6 +208,7 @@ export function createMenu(options: {
     running = null;
     panel.hidden = true;
     root.hidden = true;
+    game.setTestMode(false);
     game.setMode({ bot: null });
     setFlip(false);
     newGame();
@@ -223,6 +224,7 @@ export function createMenu(options: {
     running = null;
     panel.hidden = true;
     root.hidden = true;
+    game.setTestMode(false);
     game.setMode({ bot: null });
     newGame();
     setFlip(human === 'black');
@@ -274,6 +276,7 @@ export function createMenu(options: {
   function runScenario(scenario: TestScenario): void {
     stopTimer();
     game.setMode({ bot: null });
+    game.setTestMode(true);
     root.hidden = true;
     panel.hidden = false;
     panel.classList.remove('is-done');

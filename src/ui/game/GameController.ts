@@ -73,6 +73,8 @@ export interface GameController {
   playMove(move: Move): void;
   /** Switch between hot-seat (bot null) and a bot opponent. */
   setMode(mode: { bot: { color: PlayerColor; difficulty: BotDifficulty } | null }): void;
+  /** Rule-test mode: suppress the "no legal moves" draw overlay for sparse demos. */
+  setTestMode(enabled: boolean): void;
   dispose(): void;
 }
 
@@ -97,6 +99,7 @@ export function createGameController(options: {
   let bot: { color: PlayerColor; difficulty: BotDifficulty } | null = options.bot ?? null;
   let botThinking = false;
   let botTimer: number | undefined;
+  let testMode = false;
   let selected: Square | null = null;
   let legalMoves: Move[] = [];
 
@@ -437,14 +440,18 @@ export function createGameController(options: {
     }
     renderKingdomOwners();
     // Game over from the win pipeline, or from a side having no legal moves.
+    // In rule-test mode the overlay is reserved for real match wins (a sparse
+    // demo position that leaves the opponent with no moves is not a real draw).
     if (isGameOver()) {
-      renderGameOver(false);
+      if (!testMode || state.status === 'WON') renderGameOver(false);
       cancelBot();
       return;
     }
     if (!hasLegalMoves(state, config)) {
-      showWinToast('No legal moves — game over (draw).');
-      renderGameOver(true);
+      if (!testMode) {
+        showWinToast('No legal moves — game over (draw).');
+        renderGameOver(true);
+      }
       cancelBot();
       return;
     }
@@ -509,8 +516,12 @@ export function createGameController(options: {
     setMode: (mode: { bot: { color: PlayerColor; difficulty: BotDifficulty } | null }) => {
       cancelBot();
       bot = mode.bot;
+      testMode = false;
       renderTurn();
       scheduleBot();
+    },
+    setTestMode: (enabled: boolean) => {
+      testMode = enabled;
     },
     dispose: () => {
       cancelBot();

@@ -53,6 +53,18 @@ enterTopState.kingdoms.top.movesMade = 14;
 const enterBottomState = position([{ face: 'north', row: 6, col: 0, type: 'rook', owner: 'white' }]);
 enterBottomState.kingdoms.bottom.movesMade = 14;
 
+const matchWinState = position([
+  { face: 'west', row: 4, col: 4, type: 'queen', owner: 'white' },
+  { face: 'west', row: 4, col: 6, type: 'king', owner: 'black' },
+]);
+for (const face of ['north', 'east', 'south'] as const) {
+  matchWinState.kingdoms[face] = {
+    ...matchWinState.kingdoms[face],
+    state: 'WON',
+    winner: 'white',
+  };
+}
+
 const knightEntryState = position([
   { face: 'north', row: 0, col: 3, type: 'knight', owner: 'black' },
 ]);
@@ -162,6 +174,15 @@ export const TEST_SCENARIOS: readonly TestScenario[] = [
       'A White Knight on the top edge may NOT jump into the Top kingdom yet. Select it: the forbidden entry squares show as red dashed rings, while legal jumps show green. Cross-side entry needs 14 moves in that kingdom or 80 total plies.',
     state: position([{ face: 'north', row: 0, col: 3, type: 'knight', owner: 'white' }]),
     steps: [],
+  },
+  {
+    id: 'win-match',
+    title: 'Win the match (4 kingdoms)',
+    description:
+      'White already holds 3 kingdoms. Capturing the last enemy King on West makes it 4 of 6 — the match ends and the game-over screen appears.',
+    state: matchWinState,
+    snapFace: 'west',
+    steps: [{ from: sq('west', 4, 4), to: sq('west', 4, 6) }],
   },
   {
     id: 'top-move',

@@ -31,7 +31,7 @@ const game = createGameController({
   config,
   state: createDemoGame(),
   onMove: (move) => controls?.highlightPlane(move.to.face),
-  onRematch: () => gameRef?.loadState(createDemoGame()),
+  onRematch: () => { gameRef?.setTestMode(false); gameRef?.loadState(createDemoGame()); },
   onMainMenu: () => menu?.show(),
 });
 gameRef = game;

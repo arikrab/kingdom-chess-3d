@@ -393,3 +393,20 @@
 .menu-preview-row {
   cursor: pointer;
 }
+
+/* Arrange mode: every HUD button except the green edge arrows can be dragged. */
+body.is-arranging [data-arrange] {
+  cursor: grab;
+  outline: 1px dashed rgba(64, 224, 144, 0.75);
+  outline-offset: 2px;
+}
+
+body.is-arranging [data-arrange]:hover {
+  outline-color: #ffffff;
+}
+
+body.is-arranging [data-arrange].is-arranged {
+  cursor: grabbing;
+  outline-color: rgba(64, 224, 144, 1);
+  z-index: 60;
+}

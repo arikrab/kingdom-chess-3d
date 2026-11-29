@@ -112,6 +112,7 @@ export function createGameController(options: {
   const undoBtn = document.createElement('button');
   undoBtn.type = 'button';
   undoBtn.className = 'undo-btn';
+  undoBtn.dataset.arrange = 'game:undo';
   undoBtn.textContent = '↶ Undo';
   undoBtn.addEventListener('click', () => undo());
   logHead.append(title, undoBtn);
@@ -120,12 +121,14 @@ export function createGameController(options: {
   const drawBtn = document.createElement('button');
   drawBtn.type = 'button';
   drawBtn.className = 'action-btn';
+  drawBtn.dataset.arrange = 'game:draw';
   drawBtn.textContent = '½ Draw';
   drawBtn.title = 'Both players agree to a draw (2-player games only)';
   drawBtn.addEventListener('click', () => agreeDrawNow());
   const resignBtn = document.createElement('button');
   resignBtn.type = 'button';
   resignBtn.className = 'action-btn action-btn-danger';
+  resignBtn.dataset.arrange = 'game:resign';
   resignBtn.textContent = '⚑ Resign';
   resignBtn.title = 'Resign the game';
   resignBtn.addEventListener('click', () => resignNow());

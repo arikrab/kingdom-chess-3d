@@ -404,6 +404,15 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
   const zCwButton = makeDpadButton('rotate-r', '⟳', 'Rotate Z clockwise — drag / tap');
   bindSlider(zCwButton, { axis: 'Z', dragAxis: 'dx', dragSign: 1, tapSign: 1 });
 
+  const dpadIds: [HTMLButtonElement, string][] = [
+    [zCcwButton, 'dpad:ccw'],
+    [upButton, 'dpad:up'],
+    [zCwButton, 'dpad:cw'],
+    [downButton, 'dpad:down'],
+    [leftButton, 'dpad:left'],
+    [rightButton, 'dpad:right'],
+  ];
+  for (const [button, id] of dpadIds) button.dataset.arrange = id;
   dpad.append(zCcwButton, upButton, zCwButton, downButton, leftButton, rightButton);
 
   const controls = document.createElement('div');
@@ -414,17 +423,20 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
   const faceButtons = new Map<FaceId, HTMLButtonElement>();
   for (const face of FACE_IDS) {
     const btn = makeButton(FACE_LABELS[face]);
+    btn.dataset.arrange = `plane:${face}`;
     btn.addEventListener('click', () => snapTo(face));
     faceButtons.set(face, btn);
     faceRow.appendChild(btn);
   }
   const homeButton = makeButton('3D view');
+  homeButton.dataset.arrange = 'plane:3d';
   homeButton.addEventListener('click', showHome);
   faceRow.appendChild(homeButton);
 
   const toggleRow = document.createElement('div');
   toggleRow.className = 'btn-row';
   const autoButton = makeButton('Auto-rotate');
+  autoButton.dataset.arrange = 'auto-rotate';
   autoButton.addEventListener('click', () => setAutoRotate(!autoRotate));
   toggleRow.appendChild(autoButton);
 
@@ -493,6 +505,7 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
     const gear = document.createElement('button');
     gear.type = 'button';
     gear.className = 'btn hud-gear';
+    gear.dataset.arrange = 'options-gear';
     gear.textContent = '⚙';
     gear.title = 'Options — key bindings, indicator sizes, button order';
     gear.setAttribute('aria-label', gear.title);

@@ -17,6 +17,7 @@ import {
   supportsOptionsUi,
 } from './preferences';
 import type { Preferences } from './preferences';
+import { isArranging, resetUiOffsets, setArrangeMode } from './arrange';
 
 const STEP_MS = 1500;
 
@@ -448,6 +449,38 @@ export function createMenu(options: {
       row.append(up, down);
       optionsBody.append(row);
     });
+
+    optionsBody.append(section('Button layout'));
+    const arrangeRow = el('label', 'menu-bind-row menu-preview-row');
+    const arrangeInput = document.createElement('input');
+    arrangeInput.type = 'checkbox';
+    arrangeInput.className = 'menu-checkbox';
+    arrangeInput.checked = isArranging();
+    arrangeRow.append(
+      arrangeInput,
+      el(
+        'div',
+        'menu-bind-label',
+        'Arrange buttons — drag any HUD button to move it (green arrows stay fixed)',
+      ),
+      el('span', 'menu-bind-key', 'drag'),
+    );
+    arrangeInput.addEventListener('change', () => {
+      if (arrangeInput.checked) {
+        setPreviewMode(true);
+        setArrangeMode(true);
+      } else {
+        setArrangeMode(false);
+      }
+    });
+    optionsBody.append(arrangeRow);
+
+    const resetButtonsRow = el('div', 'menu-bind-row');
+    resetButtonsRow.append(el('div', 'menu-bind-label', 'Button positions'));
+    const resetButtons = el('button', 'menu-btn menu-btn-small', 'Reset button positions');
+    resetButtons.addEventListener('click', () => resetUiOffsets());
+    resetButtonsRow.append(resetButtons);
+    optionsBody.append(resetButtonsRow);
   }
 
   function setPreviewMode(on: boolean): void {
@@ -472,6 +505,7 @@ export function createMenu(options: {
     optionsScreen.hidden = false;
     root.hidden = false;
     setPreviewMode(false);
+    setArrangeMode(false);
     // Pick up positions the player dragged into place while playing.
     savedPreferences = clonePreferences(loadPreferences());
     draftPreferences = clonePreferences(savedPreferences);
@@ -482,6 +516,7 @@ export function createMenu(options: {
   optionsBack.addEventListener('click', () => {
     stopCapture();
     setPreviewMode(false);
+    setArrangeMode(false);
     draftPreferences = clonePreferences(savedPreferences);
     options.applyPreferences(clonePreferences(savedPreferences));
     showStart();
@@ -489,6 +524,7 @@ export function createMenu(options: {
   optionsSave.addEventListener('click', () => {
     stopCapture();
     setPreviewMode(false);
+    setArrangeMode(false);
     savedPreferences = clonePreferences(draftPreferences);
     savePreferences(savedPreferences);
     options.applyPreferences(clonePreferences(savedPreferences));
@@ -633,6 +669,7 @@ export function createMenu(options: {
 
   function showStart(): void {
     setPreviewMode(false);
+    setArrangeMode(false);
     stopTimer();
     panel.hidden = true;
     start.hidden = false;

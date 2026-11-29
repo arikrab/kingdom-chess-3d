@@ -10,6 +10,7 @@ import { TEST_SCENARIOS } from './game/testScenarios';
 import { createMenu } from './menu';
 import { buildConfig, loadSettings, saveSettings } from './settings';
 import { loadPreferences } from './preferences';
+import { applyUiOffsets } from './arrange';
 import type { MenuHandle } from './menu';
 import './cube/cube.css';
 import './game/game.css';
@@ -71,6 +72,8 @@ app.appendChild(menu.element);
 function isFaceId(value: string | null): value is FaceId {
   return value !== null && (FACE_IDS as readonly string[]).includes(value);
 }
+
+applyUiOffsets();
 
 // QA helpers: `?face=east` snaps the cube to a face on load; `?menu=0` skips the
 // start menu so the board can be captured directly.

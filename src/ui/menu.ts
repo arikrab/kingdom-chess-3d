@@ -19,6 +19,7 @@ import {
 import type { Preferences } from './preferences';
 import { isArranging, resetUiOffsets, setArrangeMode } from './arrange';
 import { createRulesScreen } from './rules/rulesScreen';
+import { isAdsAvailable, showAdPrivacyOptions } from './native/ads';
 
 const STEP_MS = 1500;
 
@@ -675,6 +676,22 @@ export function createMenu(options: {
       sameSide.row,
       backward.row,
     );
+
+    if (isAdsAvailable()) {
+      const adRow = el('div', 'menu-field');
+      const adControl = el('div', 'menu-field-control');
+      const adButton = el('button', 'menu-btn menu-btn-small', 'Privacy options');
+      adButton.addEventListener('click', () => {
+        void showAdPrivacyOptions();
+      });
+      adControl.append(adButton);
+      adRow.append(
+        el('div', 'menu-field-label', 'Ad privacy'),
+        adControl,
+        el('div', 'menu-field-hint', 'Review or change your ad-consent choices (GDPR).'),
+      );
+      settingsBody.append(adRow);
+    }
 
     settingsSave.onclick = () => {
       const next = sanitizeSettings({

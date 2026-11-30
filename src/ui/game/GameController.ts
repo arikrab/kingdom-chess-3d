@@ -83,6 +83,8 @@ export function createGameController(options: {
   /** Game-over overlay actions. */
   onRematch?: () => void;
   onMainMenu?: () => void;
+  /** Called once each time a game ends (for ads, analytics, ...). */
+  onGameOver?: () => void;
   /** Notified after every state change (for save/resume). */
   onStateChange?: (
     state: GameState,
@@ -98,6 +100,13 @@ export function createGameController(options: {
   let resultReason: 'resignation' | 'draw' | null = null;
   let bot: { color: PlayerColor; difficulty: BotDifficulty } | null = options.bot ?? null;
   let botThinking = false;
+  let gameOverNotified = false;
+
+  function notifyGameOver(): void {
+    if (gameOverNotified) return;
+    gameOverNotified = true;
+    options.onGameOver?.();
+  }
 
   function notifyStateChange(): void {
     options.onStateChange?.(state, bot, testMode);
@@ -291,6 +300,7 @@ export function createGameController(options: {
     card.append(heading, sub, actions);
     gameOverEl.append(card);
     gameOverEl.hidden = false;
+    notifyGameOver();
   }
 
   function renderKingdomOwners(): void {
@@ -691,6 +701,7 @@ export function createGameController(options: {
     }
     state = snapshot;
     resultReason = null;
+    gameOverNotified = false;
     undoStack.length = index;
     selected = null;
     legalMoves = [];
@@ -715,6 +726,7 @@ export function createGameController(options: {
     if (!movingPiece) return;
     const capturedPiece = state.board[squareKey(move.to)];
     resultReason = null;
+    gameOverNotified = false;
     undoStack.push(state);
     state = applyMove(state, move, config).state;
     selected = null;
@@ -804,6 +816,7 @@ export function createGameController(options: {
       legalMoves = [];
       undoStack.length = 0;
       resultReason = null;
+      gameOverNotified = false;
       lastMove = null;
       gameOverEl.hidden = true;
       rebuildLog();
@@ -826,6 +839,7 @@ export function createGameController(options: {
       testMode = false;
       undoStack.length = 0;
       resultReason = null;
+      gameOverNotified = false;
       renderTurn();
       renderUndo();
       renderActions();

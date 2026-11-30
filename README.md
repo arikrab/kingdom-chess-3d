@@ -50,6 +50,29 @@ npm run cap:android    # sync + open Android Studio
   and **Android Studio** (Google Play $25 one-time), plus signing.
 - Not wired yet: AdMob ads + ATT/GDPR consent, store metadata/screenshots.
 
+### Ads (AdMob)
+
+Ads are wired for the **native apps only** — the browser build stays ad-free.
+
+- Flow: UMP consent form (GDPR/EEA) → iOS ATT prompt → SDK init → an
+  **interstitial after every 2nd finished game**. A **Privacy options** entry in
+  `Rules & settings` lets players change consent later.
+- Code: `src/ui/native/ads.ts`; plugin `@capacitor-community/admob`.
+- Currently on **Google test IDs** (safe for development):
+  - Android app id in `android/app/src/main/AndroidManifest.xml`
+  - iOS app id + ATT copy + `SKAdNetworkItems` in `ios/App/App/Info.plist`
+  - test interstitial units in `src/ui/native/ads.ts` (`TESTING = true`).
+
+Release checklist:
+1. Create the app in the AdMob console; set your **app ids** in the two native
+   files above.
+2. Replace `AD_UNIT_IDS` in `src/ui/native/ads.ts` with your platform
+   interstitial units and set `TESTING = false`.
+3. Add Google's full `SKAdNetworkItems` list (AdMob iOS quick-start) to
+   `Info.plist`.
+4. Write + host a privacy policy, fill the Play/App Store data-safety forms.
+   The ATT purpose string is already in `Info.plist` — review the wording.
+
 ## Art & fonts
 
 - **Piece art is original**: hand-drawn SVG silhouettes in

@@ -13,6 +13,7 @@ import { loadPreferences } from './preferences';
 import { applyUiOffsets } from './arrange';
 import { hasSavedGame, isNativeApp, loadSavedGame, saveGame } from './game/save';
 import { StatusBar, Style } from '@capacitor/status-bar';
+import { initAds, maybeShowInterstitialAfterGame } from './native/ads';
 import type { MenuHandle } from './menu';
 import './cube/cube.css';
 import './game/game.css';
@@ -40,6 +41,10 @@ const game = createGameController({
   onMove: (move) => controls?.highlightPlane(move.to.face),
   onRematch: () => { gameRef?.setTestMode(false); gameRef?.loadState(createDemoGame()); },
   onMainMenu: () => menu?.show(),
+  // Ads are a no-op in the browser build (see src/ui/native/ads.ts).
+  onGameOver: () => {
+    void maybeShowInterstitialAfterGame();
+  },
   // Persist the running game so a reload (or the future app) can resume it.
   onStateChange: (state, bot, testMode) => {
     if (testMode) return;
@@ -92,6 +97,9 @@ function isFaceId(value: string | null): value is FaceId {
 }
 
 applyUiOffsets();
+
+// Ads: consent + SDK on native only (no-op in the browser build).
+void initAds();
 
 // Native shell extras (no-op in the browser build).
 if (isNativeApp()) {

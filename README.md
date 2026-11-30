@@ -95,6 +95,12 @@ Release checklist:
 4. Write + host a privacy policy, fill the Play/App Store data-safety forms.
    The ATT purpose string is already in `Info.plist` — review the wording.
 
+## Store assets
+
+App Store / Google Play metadata drafts, a privacy policy ready to host on
+GitHub Pages, and store-sized screenshots live in [`docs/store/`](docs/store/README.md)
+(the privacy policy is served from [`docs/privacy-policy.html`](docs/privacy-policy.html)).
+
 ## Art & fonts
 
 - **Piece art is original**: hand-drawn SVG silhouettes in

@@ -46,8 +46,30 @@ npm run cap:android    # sync + open Android Studio
   in the browser).
 - **Icons/splash**: edit `resources/icon.html` / `resources/splash.html`, run
   `resources/render.sh`, then `npx @capacitor/assets generate --ios --android`.
-- Native builds require **Xcode** (iOS; Apple Developer $99/yr for devices/store)
-  and **Android Studio** (Google Play $25 one-time), plus signing.
+### Local toolchain (this Mac)
+- **Java 21**: `brew install openjdk@21` (keg-only) — use
+  `JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home`.
+- **Android SDK**: `brew install --cask android-commandlinetools`, then
+  `sdkmanager --sdk_root=/opt/homebrew/share/android-commandlinetools "platform-tools" "platforms;android-36" "build-tools;36.0.0"`
+  and accept licences. `android/local.properties` holds `sdk.dir=...` (local only).
+- **Android debug build** (verified):
+  ```bash
+  cd android
+  JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home ./gradlew assembleDebug
+  # → android/app/build/outputs/apk/debug/app-debug.apk  (~19 MB)
+  ```
+- **iOS**: Xcode 26.3 is installed, but its licence must be accepted once
+  (needs your password): `sudo xcodebuild -license accept`. Then either open
+  `ios/App/App.xcodeproj` in Xcode, or:
+  ```bash
+  xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug \
+    -sdk iphonesimulator -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+  ```
+- **Cloud builds**: `.github/workflows/android.yml` (debug APK) and
+  `ios.yml` (unsigned simulator app) build on GitHub Actions — no local
+  toolchain required.
+- Store submission requires **Xcode** (iOS; Apple Developer $99/yr) and the
+  **Google Play** account ($25 one-time), plus signing.
 - Not wired yet: AdMob ads + ATT/GDPR consent, store metadata/screenshots.
 
 ### Ads (AdMob)

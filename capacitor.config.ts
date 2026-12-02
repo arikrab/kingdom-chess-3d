@@ -21,6 +21,13 @@ const config: CapacitorConfig = {
     allowMixedContent: false,
     backgroundColor: '#060a14',
   },
+  plugins: {
+    // Applies proper insets for Android 15+ edge-to-edge (targetSdk 36).
+    EdgeToEdge: {
+      statusBarColor: '#060a14',
+      navigationBarColor: '#060a14',
+    },
+  },
 };
 
 export default config;

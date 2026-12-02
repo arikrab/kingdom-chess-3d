@@ -502,8 +502,21 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
   hint.textContent =
     'Drag board to rotate · Shift+drag = Z roll · 1-6 faces · 0 = 3D view · a/s/z/x = Top corner views · Shift+a/s/z/x = Bottom corner views · tap a green edge arrow = switch to the kingdom across it';
 
-  controls.append(faceRow, toggleRow, hint);
-  hud.append(brand, status, dpad, controls, cornerNav);
+  // Phones have no room for the 8 floating corner buttons; show them as a
+  // compact scrollable strip inside the bottom HUD instead.
+  const compactCornerNav =
+    window.matchMedia?.('(max-width: 760px), (pointer: coarse)').matches ?? false;
+  if (compactCornerNav) cornerNav.classList.add('is-compact');
+  const cornerCaption = document.createElement('div');
+  cornerCaption.className = 'corner-caption';
+  cornerCaption.textContent = 'Corner views — tap to see 3 kingdoms';
+  if (compactCornerNav) {
+    controls.append(faceRow, toggleRow, cornerCaption, cornerNav, hint);
+    hud.append(brand, status, dpad, controls);
+  } else {
+    controls.append(faceRow, toggleRow, hint);
+    hud.append(brand, status, dpad, controls, cornerNav);
+  }
 
   // Options / key-binding gear (desktop only; phones get a simplified UI later).
   if (options.onOpenOptions && supportsOptionsUi()) {
@@ -571,6 +584,7 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
   }
 
   function layoutCornerButtons(): void {
+    if (compactCornerNav) return;
     if (preferences.cornerLayout === 'free') {
       applyCornerPositions();
       return;

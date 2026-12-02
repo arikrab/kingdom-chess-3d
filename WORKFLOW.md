@@ -136,7 +136,7 @@ max ±12), favourite wins/loses less. Matchmaking band ±75, +50 every 8 s, cap 
 | M0 Shared structure + server skeleton (Fastify + Socket.IO `/health` + engine reuse) | [x] |
 | M1 Auth (Supabase email/password + guest, profiles, JWT) | [ ] |
 | M2 Rating module (`src/shared/rating.ts`, 15 unit tests) | [x] |
-| M3 Matchmaking + live game (queue, widening, rooms, authoritative moves, clocks, resign/draw) | [ ] |
+| M3 Matchmaking + live game (queue, widening, rooms, authoritative moves, clocks, resign/draw) | [~] matchmaker logic + 11 tests done; queue/room wiring pending auth |
 | M4 Persistence + replay + live spectate | [ ] |
 | M5 Friends & presence | [ ] |
 | M6 Client integration | [ ] |
@@ -257,6 +257,7 @@ max ±12), favourite wins/loses less. Matchmaking band ±75, +50 every 8 s, cap 
 | 93 | `fix(ui): green edge arrows respond to taps on web again (pointer-capture retargeting)` | tsc + vitest + CDP desktop click matrix + iOS/Android rebuild | [x] |
 | 94 | `feat(ui): optional Black flip — Rules & settings toggle for 2D and 3D` | tsc + vitest + CDP toggle matrix + iOS/Android rebuild | [x] |
 | 95 | `feat(mp): M0+M2 — shared rating module (15 tests), shared protocol types, server workspace (Fastify+Socket.IO, engine reuse) + server CI` | tsc (app+engine+shared+server) + vitest + server smoke | [x] |
+| 96 | `feat(mp): matchmaking queue logic (±75, +50/8s, cap ±400, mutual-band match) + 11 tests` | tsc + vitest | [x] |
 
 ---
 
@@ -357,6 +358,7 @@ max ±12), favourite wins/loses less. Matchmaking band ±75, +50 every 8 s, cap 
 | v0.91 | **Green edge arrows fixed on the regular web app.** Regression introduced when the arrow strips stopped calling `stopPropagation` on `pointerdown` (needed so two-finger gestures could start on an arrow): the scene then captured the pointer, which retargets the derived `click` to the scene — so the strip's click listener never fired. The tap is now resolved centrally in the scene's `pointerup` (`edgeTargetFrom()` reads the `.edge-indicator`/face/edge from the pointerdown target and `snapTo`s the adjacent kingdom), with the old click listener kept as a guarded fallback. Verified on desktop: right→East, left→West, top→Top, bottom→Bottom from the dominant face, and a normal square tap still selects (1 selected, 2 targets). Also fixes arrow taps on touch when arrows are re-enabled. Rebuilt/installed on Android + iOS. | user: green indicators don't work on web |
 | v0.92 | **Black flip is now optional.** New persisted preference `flipAsBlack` (default on) with a **Rules & settings** checkbox “Flip board when playing Black”: when off, the 2D flat net keeps the White belt order (North→East→South→West, boards unrotated) and the 3D cube stays upright (Top up, White at the bottom) even as Black; when on, the previous behaviour remains (whole cube rolled 180°, black pieces at the bottom, 2D belt reversed). `setFlip()` now applies the preference, and turning it off mid-game unflips immediately. Verified: default Black view flipped (black y=636 vs white y=209); toggle off → upright (black y=251 vs white y=672, status “Front: North · Top: Top”), 2D belt `north:0,east:0,south:0,west:0`; toggle back on → flipped again. Rebuilt/installed on Android + iOS. | user: make the black flip optional (2D and 3D) |
 | v0.93 | **Multiplayer phase started — M0 + M2.** (1) **M2 rating**: `src/shared/rating.ts` implements the agreed Elo (start 800, base ±7, first 75 free, +1 per extra 50, cap 5 levels → max ±12, favourite wins/loses less, zero-sum) with **15 exhaustive unit tests** (187→202 total). (2) **M0 shared structure**: `src/shared/protocol.ts` (Socket.IO event names, move/queue/match/state/clock/game-over/presence payload types, time controls 5+0/10+0/15+10) shared by client & server; shared code is enforced DOM-free via `tsconfig.engine.json`. (3) **Server workspace**: `server/` package (`@kingdoms/server`, Fastify 5 + Socket.IO 4 + tsx) with `/health` returning engine/protocol versions and a Socket.IO handshake; verified live (health JSON + handshake sid). (4) Root `typecheck` now covers the server; new `.github/workflows/server.yml` (npm ci root+server, typecheck, tests, selfplay). Root gate: typecheck 4 projects, 202 tests, build, selfplay 4/4 green. | user: plan multiplayer, go with hosting option A |
+| v0.94 | **Matchmaking logic (M3 slice).** `src/shared/matchmaking.ts`: pure `bandFor()` (±75 start, +50 every 8 s, cap ±400) and `findMatch()` (longest-waiting first, closest-rated opponent, pair must fit **both** players' current bands — mutual consent). 11 unit tests (213 total): band boundaries/cap, immediate close match, no match for wide gaps, match after both wait, closest-opponent choice, oldest-first ordering, empty/single queue. Typecheck green across app/engine/shared/server. | planner |
 
 **Design decisions (changelog):**
 - **2D boards on a CSS 3D cube, not WebGL/Three.js** — portability (Capacitor/

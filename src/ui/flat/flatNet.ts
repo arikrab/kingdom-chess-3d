@@ -1,16 +1,15 @@
 import type { FaceId } from '../../engine';
-
-type BeltFace = 'north' | 'east' | 'south' | 'west';
-
-const BELT: readonly BeltFace[] = ['north', 'east', 'south', 'west'];
-const CYCLES = 3;
-const ZOOM_MIN = 0.4;
-const ZOOM_MAX = 1.45;
-
-/** Rotation of the Top kingdom when drawn above a belt kingdom. */
-const TOP_ABOVE: Record<BeltFace, number> = { north: 0, east: 90, west: -90, south: 180 };
-/** Rotation of the Bottom kingdom when drawn below a belt kingdom. */
-const BOTTOM_BELOW: Record<BeltFace, number> = { north: 0, east: -90, west: 90, south: 180 };
+import {
+  CYCLES,
+  anchorScroll,
+  beltOrder,
+  beltRotation,
+  clampZoom,
+  loopWrap,
+  lowerAttachment,
+  upperAttachment,
+  zoomByPinch,
+} from './flatNetModel';
 
 export interface FlatNetOptions {
   /** The live face elements (with the pieces the game controller renders). */
@@ -24,10 +23,6 @@ export interface FlatNet {
   setFlipped(flipped: boolean): void;
   focusFace(face: FaceId): void;
   dispose(): void;
-}
-
-function clamp(value: number, min: number, max: number): number {
-  return Math.min(max, Math.max(min, value));
 }
 
 /**
@@ -68,10 +63,9 @@ export function createFlatNet(options: FlatNetOptions): FlatNet {
   function syncFace(face: FaceId): void {
     const real = options.faces.get(face);
     if (!real) return;
-    const before = real.getAttribute('data-flat-sync');
-    const stamp = String(real.childElementCount) + String(real.className);
-    if (before === stamp) return;
-    real.setAttribute('data-flat-sync', stamp);
+    // Always sync: square-level state (selection, legal-move dots, last-move
+    // highlight, lock pulse) only changes classes, not the face's child count
+    // or className, so a cheap "did the face change?" guard would drop it.
     for (const wrapper of wrappers.get(face) ?? []) {
       const inner = wrapper.querySelector<HTMLElement>('.flat-board-inner');
       if (!inner) continue;
@@ -104,29 +98,35 @@ export function createFlatNet(options: FlatNetOptions): FlatNet {
   function build(): void {
     content.replaceChildren();
     wrappers.clear();
-    const order = flipped ? [...BELT].reverse() : [...BELT];
+    // Measure the loop cycle at zoom 1 so `cycleWidth` stays in unzoomed units;
+    // every zoom/wrap calculation then scales it by the current zoom.
+    zoom = 1;
+    content.style.zoom = '';
+    const order = beltOrder(flipped);
     for (let cycle = 0; cycle < CYCLES; cycle += 1) {
       for (const face of order) {
         const column = document.createElement('div');
         column.className = 'flat-column';
 
-        const upperFace: FaceId = flipped ? 'bottom' : 'top';
-        const upperRot = flipped
-          ? ((BOTTOM_BELOW[face] + 180) % 360)
-          : TOP_ABOVE[face];
-        const lowerFace: FaceId = flipped ? 'top' : 'bottom';
-        const lowerRot = flipped ? ((TOP_ABOVE[face] + 180) % 360) : BOTTOM_BELOW[face];
-
-        const upper = makeBoard(upperFace, flipped ? 'bottom' : 'top', upperRot);
-        const belt = makeBoard(face, 'belt', flipped ? 180 : 0);
-        const lower = makeBoard(lowerFace, flipped ? 'top' : 'bottom', lowerRot);
-        column.append(createZone(upper), belt, createZone(lower));
+        const upper = upperAttachment(flipped, face);
+        const lower = lowerAttachment(flipped, face);
+        const upperBoard = makeBoard(upper.face, upper.face, upper.rotation);
+        const beltBoard = makeBoard(face, 'belt', beltRotation(flipped));
+        const lowerBoard = makeBoard(lower.face, lower.face, lower.rotation);
+        column.append(createZone(upperBoard), beltBoard, createZone(lowerBoard));
         content.append(column);
       }
     }
     for (const face of options.faces.keys()) syncFace(face);
     requestAnimationFrame(() => {
-      cycleWidth = content.scrollWidth / CYCLES;
+      // Measure one true belt cycle from board-to-board offsets (independent of
+      // the content's horizontal padding, which would otherwise skew the wrap).
+      const northBoards = content.querySelectorAll<HTMLElement>(
+        '.flat-board--belt[data-face="north"]',
+      );
+      const first = northBoards[0]?.offsetLeft ?? 0;
+      const second = northBoards[1]?.offsetLeft ?? 0;
+      cycleWidth = second - first;
       scroller.scrollLeft = cycleWidth;
     });
   }
@@ -201,6 +201,19 @@ export function createFlatNet(options: FlatNetOptions): FlatNet {
     return Math.hypot(first.clientX - second.clientX, first.clientY - second.clientY);
   }
 
+  /** Single place that changes zoom: re-anchor scroll, then keep the loop window valid. */
+  function applyZoom(next: number, midX?: number, midY?: number): void {
+    const startZoom = zoom;
+    zoom = clampZoom(next);
+    content.style.zoom = zoom === 1 ? '' : String(zoom);
+    if (midX !== undefined && midY !== undefined && startZoom !== zoom) {
+      const factor = zoom / startZoom;
+      scroller.scrollLeft = anchorScroll(scroller.scrollLeft, midX, factor);
+      scroller.scrollTop = anchorScroll(scroller.scrollTop, midY, factor);
+    }
+    scroller.scrollLeft = loopWrap(scroller.scrollLeft, cycleWidth, zoom);
+  }
+
   element.addEventListener(
     'touchstart',
     (event) => {
@@ -231,22 +244,8 @@ export function createFlatNet(options: FlatNetOptions): FlatNet {
         const rect = scroller.getBoundingClientRect();
         const midX = (a.clientX + b.clientX) / 2 - rect.left;
         const midY = (a.clientY + b.clientY) / 2 - rect.top;
-        const scrollX = scroller.scrollLeft;
-        const scrollY = scroller.scrollTop;
-        const startZoom = zoom;
         const ratio = touchDistance(a, b) / pinchStartDistance;
-        zoom = clamp(pinchStartZoom * Math.pow(ratio, 0.5), ZOOM_MIN, ZOOM_MAX);
-        content.style.zoom = String(zoom);
-        // Keep the pinch midpoint anchored so the boards don't drift.
-        const factor = zoom / startZoom;
-        scroller.scrollLeft = (scrollX + midX) * factor - midX;
-        scroller.scrollTop = (scrollY + midY) * factor - midY;
-        // Keep the looping window valid for the new zoom level.
-        const cycle = cycleWidth * zoom;
-        if (cycle > 0) {
-          while (scroller.scrollLeft > cycle * 2) scroller.scrollLeft -= cycle;
-          while (scroller.scrollLeft < cycle * 0.5) scroller.scrollLeft += cycle;
-        }
+        applyZoom(zoomByPinch(pinchStartZoom, ratio), midX, midY);
         return;
       }
       if (event.touches.length !== 1 || !panLast) return;
@@ -285,17 +284,16 @@ export function createFlatNet(options: FlatNetOptions): FlatNet {
   element.addEventListener('wheel', (event) => {
     if (!event.ctrlKey) return;
     event.preventDefault();
-    zoom = clamp(zoom * (1 - event.deltaY * 0.0008), ZOOM_MIN, ZOOM_MAX);
-    content.style.zoom = String(zoom);
+    applyZoom(zoom * (1 - event.deltaY * 0.0008));
   });
 
   // ---- seamless horizontal wrap ----
   scroller.addEventListener('scroll', () => {
     if (cycleWidth <= 0) return;
-    // Scroll units scale with the pinch zoom, so wrap on the scaled cycle.
-    const cycle = cycleWidth * zoom;
-    if (scroller.scrollLeft > cycle * 2) scroller.scrollLeft -= cycle;
-    else if (scroller.scrollLeft < cycle * 0.5) scroller.scrollLeft += cycle;
+    const wrapped = loopWrap(scroller.scrollLeft, cycleWidth, zoom);
+    // Only write when the value actually changes: writing every scroll event
+    // cancels an in-flight smooth scroll (e.g. focusFace).
+    if (wrapped !== scroller.scrollLeft) scroller.scrollLeft = wrapped;
   });
 
   function focusFace(face: FaceId): void {

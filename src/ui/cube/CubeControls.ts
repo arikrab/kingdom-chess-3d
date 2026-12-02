@@ -1,3 +1,4 @@
+import { ScreenOrientation } from '@capacitor/screen-orientation';
 import { FACE_IDS, SNAP_ROTATIONS, stepCardinal } from '../../engine';
 import {
   bindingMap,
@@ -375,6 +376,11 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
   const VIEW_COOLDOWN = 340;
   /** Single running layout-follow loop (avoids stacking RAF loops). */
   let layoutRaf: number | null = null;
+  /** 2D flat net view (all six boards unfolded). */
+  let flatMode = false;
+  let flatZoom = 1;
+  const FLAT_ZOOM_MIN = 0.4;
+  const FLAT_ZOOM_MAX = 2;
   let downSquare: Square | null = null;
   let downStartX = 0;
   let downStartY = 0;
@@ -458,7 +464,12 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
   const autoButton = makeButton('Auto-rotate');
   autoButton.dataset.arrange = 'auto-rotate';
   autoButton.addEventListener('click', () => setAutoRotate(!autoRotate));
-  toggleRow.appendChild(autoButton);
+  const viewModeButton = makeButton('2D view');
+  viewModeButton.dataset.arrange = 'view-mode';
+  viewModeButton.title = 'Flat net: all six boards unfolded and playable';
+  viewModeButton.setAttribute('aria-label', viewModeButton.title);
+  viewModeButton.addEventListener('click', () => toggleViewMode());
+  toggleRow.append(autoButton, viewModeButton);
 
   // 8 corner-view buttons: each shows several kingdoms at once. They are
   // positioned next to the cube's projected left/right edges and follow the
@@ -588,6 +599,7 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
   }
 
   function layoutCornerButtons(): void {
+    if (flatMode) return;
     if (preferences.cornerLayout === 'free') {
       applyCornerPositions();
       return;
@@ -698,9 +710,24 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
   }
 
   /** Apply options: key bindings, indicator sizes and plane-button order. */
+  async function applyOrientationPreference(
+    mode: Preferences['orientation'],
+  ): Promise<void> {
+    try {
+      if (mode === 'auto') await ScreenOrientation.unlock();
+      else await ScreenOrientation.lock({ orientation: mode });
+    } catch {
+      /* not supported on this platform (e.g. desktop web) */
+    }
+  }
+
   function applyPreferences(next: Preferences): void {
     preferences = next;
     keyMap = bindingMap(next);
+    document.body.classList.toggle('no-edge-arrows', !next.showEdgeArrows);
+    document.body.classList.toggle('no-dpad', !next.showDpad);
+    void applyOrientationPreference(next.orientation);
+    if (next.viewMode !== (flatMode ? '2d' : '3d')) setViewMode(next.viewMode);
     scene.style.setProperty('--arrow-scale', String(next.arrowScale));
     hud.style.setProperty('--corner-scale', String(next.cornerScale));
     const ordered = next.planeOrder
@@ -731,7 +758,61 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
     }
   }
 
+  function applyFlatTransform(): void {
+    cube.style.transformOrigin = 'top left';
+    cube.style.transform = flatMode ? `scale(${flatZoom})` : '';
+    if (!flatMode) cube.style.transformOrigin = '';
+  }
+
+  /** Scroll the flat net so a board is centred. */
+  function centerFace(face: FaceId): void {
+    const el = faceElements.get(face);
+    if (!el) return;
+    const left = el.offsetLeft * flatZoom - (scene.clientWidth - el.offsetWidth * flatZoom) / 2;
+    const top = el.offsetTop * flatZoom - (scene.clientHeight - el.offsetHeight * flatZoom) / 2;
+    scene.scrollTo({ left: Math.max(0, left), top: Math.max(0, top), behavior: 'smooth' });
+  }
+
+  function setViewMode(mode: '3d' | '2d'): void {
+    const next = mode === '2d';
+    if (next === flatMode) return;
+    flatMode = next;
+    setAutoRotate(false);
+    clearCornerActive();
+    scene.classList.toggle('is-2d', flatMode);
+    hud.classList.toggle('hud--flat', flatMode);
+    viewModeButton.textContent = flatMode ? '3D board' : '2D view';
+    viewModeButton.classList.toggle('is-active', flatMode);
+    if (flatMode) {
+      flatZoom = 1;
+      cube.style.transition = 'none';
+      applyFlatTransform();
+      scene.scrollLeft = 0;
+      scene.scrollTop = 0;
+      activeFace = null;
+      updateStatus();
+    } else {
+      zoom = 1;
+      viewChangeAt = performance.now();
+      activeFace = null;
+      orientation = homeOrientation();
+      applyOrientation(true);
+    }
+  }
+
+  function toggleViewMode(): void {
+    setViewMode(flatMode ? '3d' : '2d');
+    preferences = { ...preferences, viewMode: flatMode ? '2d' : '3d' };
+    savePreferences(preferences);
+  }
+
   function applyOrientation(animate: boolean, durationMs = 300): void {
+    if (flatMode) {
+      cube.style.transition = 'none';
+      applyFlatTransform();
+      updateStatus();
+      return;
+    }
     cube.style.transition = animate
       ? `transform ${durationMs}ms cubic-bezier(0.22, 0.85, 0.2, 1)`
       : 'none';
@@ -777,6 +858,11 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
     clearCornerActive();
     viewChangeAt = performance.now();
     activeFace = face;
+    if (flatMode) {
+      centerFace(face);
+      updateStatus();
+      return;
+    }
     const base = snapOrientation(face);
     orientation = flipped ? mat3Mul(rotZ(180), base) : base;
     applyOrientation(true);
@@ -806,6 +892,12 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
 
   /** Double-tap on an empty square: snap that kingdom upright and zoom in. */
   function focusSquare(square: Square): void {
+    if (flatMode) {
+      activeFace = square.face;
+      centerFace(square.face);
+      updateStatus();
+      return;
+    }
     if (focusLock === square.face && zoom > 1.1) {
       focusLock = null;
       zoom = 1;
@@ -834,6 +926,12 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
     clearCornerActive();
     viewChangeAt = performance.now();
     activeFace = null;
+    if (flatMode) {
+      setViewMode('3d');
+      preferences = { ...preferences, viewMode: '3d' };
+      savePreferences(preferences);
+      return;
+    }
     orientation = homeOrientation();
     applyOrientation(true);
   }
@@ -867,7 +965,7 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
   }
 
   function setAutoRotate(enabled: boolean): void {
-    autoRotate = enabled;
+    autoRotate = flatMode ? false : enabled;
     if (enabled) {
       if (rafId === null) {
         const tick = (): void => {
@@ -885,6 +983,16 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
   }
 
   function updateStatus(): void {
+    if (flatMode) {
+      status.textContent = '2D board view — all six kingdoms';
+      for (const [face, btn] of faceButtons) {
+        btn.classList.toggle('is-active', activeFace === face);
+        btn.classList.toggle('is-visible', true);
+      }
+      homeButton.classList.toggle('is-active', false);
+      autoButton.classList.toggle('is-active', false);
+      return;
+    }
     const front = frontFaceId(orientation);
     const top = topFaceId(orientation);
     status.textContent = `Front: ${FACE_LABELS[front]} · Top: ${FACE_LABELS[top]}`;
@@ -1026,6 +1134,20 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
     if (activePointers.has(event.pointerId)) {
       activePointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
     }
+    if (flatMode && activePointers.size === 2 && pinchStartDistance > 0) {
+      const points = [...activePointers.values()];
+      const first = points[0];
+      const second = points[1];
+      if (first && second) {
+        const distance = Math.hypot(first.x - second.x, first.y - second.y);
+        flatZoom = Math.min(
+          FLAT_ZOOM_MAX,
+          Math.max(FLAT_ZOOM_MIN, pinchStartZoom * (distance / pinchStartDistance)),
+        );
+        applyFlatTransform();
+      }
+      return;
+    }
     if (activePointers.size === 2 && pinchStartDistance > 0) {
       const points = [...activePointers.values()];
       const first = points[0];
@@ -1057,6 +1179,11 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
       const dy = event.clientY - lastY;
       lastX = event.clientX;
       lastY = event.clientY;
+      if (flatMode) {
+        scene.scrollLeft -= dx;
+        scene.scrollTop -= dy;
+        return;
+      }
       activeFace = null;
       if (event.shiftKey) {
         // Shift + drag = roll the board in its own plane (Z axis).
@@ -1119,6 +1246,14 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
 
   function onWheel(event: WheelEvent): void {
     event.preventDefault();
+    if (flatMode) {
+      flatZoom = Math.min(
+        FLAT_ZOOM_MAX,
+        Math.max(FLAT_ZOOM_MIN, flatZoom * (1 - event.deltaY * 0.0015)),
+      );
+      applyFlatTransform();
+      return;
+    }
     zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom * (1 - event.deltaY * 0.0015)));
     applyOrientation(false);
   }

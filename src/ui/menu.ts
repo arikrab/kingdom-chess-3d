@@ -252,6 +252,10 @@ export function createMenu(options: {
     cornerPositions: Object.fromEntries(
       Object.entries(prefs.cornerPositions).map(([key, value]) => [key, { ...value }]),
     ),
+    showEdgeArrows: prefs.showEdgeArrows,
+    showDpad: prefs.showDpad,
+    orientation: prefs.orientation,
+    viewMode: prefs.viewMode,
   });
   let savedPreferences = clonePreferences(options.initialPreferences);
   let draftPreferences = clonePreferences(options.initialPreferences);
@@ -666,6 +670,27 @@ export function createMenu(options: {
       'No capturing out of Top/Bottom onto the belt until both colours are present.',
     );
 
+    const showArrows = checkboxRow(
+      'Board edge arrows',
+      savedPreferences.showEdgeArrows,
+      'Green arrows on the cube edges that jump to the neighbouring kingdom.',
+    );
+    const showTilt = checkboxRow(
+      'Tilt buttons',
+      savedPreferences.showDpad,
+      'The arrow / rotate pad around the cube.',
+    );
+    const orientationRow = selectRow(
+      'Screen orientation',
+      savedPreferences.orientation,
+      [
+        ['auto', 'Auto-rotate with the device'],
+        ['portrait', 'Lock portrait'],
+        ['landscape', 'Lock landscape'],
+      ],
+      'Lock the app orientation (phones).',
+    );
+
     settingsBody.append(
       lock.row,
       tie.row,
@@ -675,6 +700,9 @@ export function createMenu(options: {
       totalPlies.row,
       sameSide.row,
       backward.row,
+      showArrows.row,
+      showTilt.row,
+      orientationRow.row,
     );
 
     if (isAdsAvailable()) {
@@ -707,6 +735,16 @@ export function createMenu(options: {
       currentSettings = next;
       activeConfig = buildConfig(next);
       options.applySettings(next);
+      const nextPreferences = clonePreferences(savedPreferences);
+      nextPreferences.showEdgeArrows = showArrows.cb.checked;
+      nextPreferences.showDpad = showTilt.cb.checked;
+      const orientation = orientationRow.select.value;
+      nextPreferences.orientation =
+        orientation === 'portrait' || orientation === 'landscape' ? orientation : 'auto';
+      savedPreferences = nextPreferences;
+      draftPreferences = clonePreferences(nextPreferences);
+      savePreferences(nextPreferences);
+      options.applyPreferences(clonePreferences(nextPreferences));
       showStart();
     };
   }

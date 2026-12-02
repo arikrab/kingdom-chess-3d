@@ -869,3 +869,116 @@ body {
     opacity: 0.92;
   }
 }
+
+/* Touch users can hide the desktop controls (toggled in Rules & settings). */
+.no-edge-arrows .edge-indicator {
+  display: none !important;
+}
+
+.no-dpad .dpad {
+  display: none !important;
+}
+
+/* Landscape phones: compact HUD, shorter cube. */
+@media (orientation: landscape) and (max-height: 560px) {
+  :root {
+    --face-size: min(64vh, 460px);
+  }
+
+  .brand,
+  .status {
+    font-size: 10px;
+  }
+
+  .move-log {
+    max-height: 48vh;
+  }
+
+  .controls {
+    gap: 6px;
+  }
+
+  .dpad-btn {
+    width: 44px;
+    height: 44px;
+    font-size: 18px;
+  }
+
+  .hint {
+    display: none;
+  }
+}
+
+/* ---------- 2D flat net mode (all six boards unfolded) ---------- */
+
+.scene.is-2d {
+  perspective: none;
+  display: block;
+  padding: 16px 16px 190px;
+  overflow: auto;
+  touch-action: none;
+  cursor: grab;
+  background:
+    radial-gradient(circle at 30% 10%, rgba(30, 60, 100, 0.35), transparent 60%),
+    #060a14;
+}
+
+.scene.is-2d .cube {
+  position: relative;
+  width: 1528px;
+  height: 1276px;
+  transform-origin: top left;
+  transform-style: flat;
+}
+
+.scene.is-2d .face {
+  position: absolute;
+  inset: auto;
+  width: 360px;
+  height: 360px;
+  transform: none !important;
+  border-radius: 10px;
+}
+
+/* Belt in cube order: North → East → South → West. */
+.scene.is-2d .face[data-face='north'] {
+  left: 20px;
+  top: 520px;
+}
+.scene.is-2d .face[data-face='east'] {
+  left: 396px;
+  top: 520px;
+}
+.scene.is-2d .face[data-face='south'] {
+  left: 772px;
+  top: 520px;
+}
+.scene.is-2d .face[data-face='west'] {
+  left: 1148px;
+  top: 520px;
+}
+/* Top above North (row 7 touches North row 0); Bottom below South flipped. */
+.scene.is-2d .face[data-face='top'] {
+  left: 20px;
+  top: 144px;
+}
+.scene.is-2d .face[data-face='bottom'] {
+  left: 772px;
+  top: 896px;
+  transform: rotate(180deg) !important;
+}
+
+.scene.is-2d .edge-indicator {
+  display: none !important;
+}
+
+.scene.is-2d .piece {
+  transform: none !important;
+  opacity: 1 !important;
+}
+
+.hud--flat .corner-nav,
+.hud--flat .btn[data-arrange='auto-rotate'],
+.hud--flat .move-log-list {
+  display: none !important;
+}

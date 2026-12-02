@@ -17,6 +17,14 @@ export interface Preferences {
   cornerLayout: 'cube' | 'free';
   /** Free-layout positions, as viewport fractions keyed by button index. */
   cornerPositions: Record<string, { x: number; y: number }>;
+  /** Show the green edge arrows (on by default on desktop, off on touch). */
+  showEdgeArrows: boolean;
+  /** Show the tilt / rotate d-pad (on by default on desktop, off on touch). */
+  showDpad: boolean;
+  /** App orientation lock (phones). */
+  orientation: 'auto' | 'portrait' | 'landscape';
+  /** Board presentation: the 3D cube or the flat 2D net. */
+  viewMode: '3d' | '2d';
 }
 
 const STORAGE_KEY = 'kingdoms.preferences.v1';
@@ -80,6 +88,9 @@ export const DEFAULT_CORNER_POSITIONS: Readonly<Record<string, { x: number; y: n
   '7': { x: 0.87, y: 0.72 },
 };
 
+const COARSE_POINTER =
+  typeof window !== 'undefined' && (window.matchMedia?.('(pointer: coarse)').matches ?? false);
+
 export const DEFAULT_PREFERENCES: Preferences = {
   bindings: { ...DEFAULT_BINDINGS },
   arrowScale: 1,
@@ -88,6 +99,12 @@ export const DEFAULT_PREFERENCES: Preferences = {
   cornerLabels: 'short',
   cornerLayout: 'cube',
   cornerPositions: { ...DEFAULT_CORNER_POSITIONS },
+  // Phones are cleaner without the arrows and tilt pad; both can be turned
+  // back on in Rules & settings.
+  showEdgeArrows: !COARSE_POINTER,
+  showDpad: !COARSE_POINTER,
+  orientation: 'auto',
+  viewMode: '3d',
 };
 
 function clampNumber(value: unknown, min: number, max: number, fallback: number): number {
@@ -167,6 +184,17 @@ export function sanitizePreferences(raw: unknown): Preferences {
     cornerLabels: source.cornerLabels === 'full' ? 'full' : 'short',
     cornerLayout: source.cornerLayout === 'free' ? 'free' : 'cube',
     cornerPositions,
+    showEdgeArrows:
+      typeof source.showEdgeArrows === 'boolean'
+        ? source.showEdgeArrows
+        : DEFAULT_PREFERENCES.showEdgeArrows,
+    showDpad:
+      typeof source.showDpad === 'boolean' ? source.showDpad : DEFAULT_PREFERENCES.showDpad,
+    orientation:
+      source.orientation === 'portrait' || source.orientation === 'landscape'
+        ? source.orientation
+        : 'auto',
+    viewMode: source.viewMode === '2d' ? '2d' : '3d',
   };
 }
 

@@ -755,10 +755,23 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
     applyOrientation(true);
   }
 
+  /** The home/3D view in the current perspective (rotated 180° for Black). */
+  function homeOrientation(): Mat3 {
+    return flipped ? mat3Mul(rotZ(180), HOME_ORIENTATION) : HOME_ORIENTATION;
+  }
+
   function setFlip(flip: boolean): void {
     flipped = flip;
     cube.classList.toggle('is-flipped', flip);
-    if (activeFace) snapTo(activeFace);
+    if (activeFace) {
+      snapTo(activeFace);
+    } else {
+      // The 3D view must respect the playing side too, otherwise a Black player
+      // is pinned to White-at-the-bottom until they snap to a face.
+      orientation = homeOrientation();
+      applyOrientation(true);
+    }
+    updateStatus();
   }
 
   function highlightPlane(face: FaceId | null): void {
@@ -770,7 +783,7 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
     setAutoRotate(false);
     clearCornerActive();
     activeFace = null;
-    orientation = HOME_ORIENTATION;
+    orientation = homeOrientation();
     applyOrientation(true);
   }
 

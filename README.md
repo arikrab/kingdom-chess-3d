@@ -58,12 +58,18 @@ npm run cap:android    # sync + open Android Studio
   JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home ./gradlew assembleDebug
   # → android/app/build/outputs/apk/debug/app-debug.apk  (~19 MB)
   ```
-- **iOS**: Xcode 26.3 is installed, but its licence must be accepted once
-  (needs your password): `sudo xcodebuild -license accept`. Then either open
-  `ios/App/App.xcodeproj` in Xcode, or:
+- **iOS** (verified): Xcode 26.3 licence accepted + iOS 26.3 simulator runtime
+  installed (`xcodebuild -downloadPlatform iOS`). Build + run in the simulator:
   ```bash
-  xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug \
-    -sdk iphonesimulator -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+  cd ios/App
+  xcodebuild -project App.xcodeproj -scheme App -configuration Debug \
+    -destination 'generic/platform=iOS Simulator' -derivedDataPath build \
+    CODE_SIGNING_ALLOWED=NO build
+  xcrun simctl boot "iPhone 17 Pro"        # or any booted device
+  open -a Simulator
+  xcrun simctl install booted build/Build/Products/Debug-iphonesimulator/App.app
+  xcrun simctl launch booted com.arikrab.kingdoms
+  xcrun simctl io booted screenshot shot.png   # optional
   ```
 - **Cloud builds**: `.github/workflows/android.yml` (debug APK) and
   `ios.yml` (unsigned simulator app) build on GitHub Actions — no local

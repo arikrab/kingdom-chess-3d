@@ -368,6 +368,11 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
   let pinchLastAngle = 0;
   /** Suppresses tap actions briefly after a two-finger gesture. */
   let multiTouchUntil = 0;
+  /** Ignores view-button taps while a view change is animating. */
+  let viewChangeAt = 0;
+  const VIEW_COOLDOWN = 340;
+  /** Single running layout-follow loop (avoids stacking RAF loops). */
+  let layoutRaf: number | null = null;
   let downSquare: Square | null = null;
   let downStartX = 0;
   let downStartY = 0;
@@ -431,13 +436,19 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
   for (const face of FACE_IDS) {
     const btn = makeButton(FACE_LABELS[face]);
     btn.dataset.arrange = `plane:${face}`;
-    btn.addEventListener('click', () => snapTo(face));
+    btn.addEventListener('click', () => {
+      if (viewChangeLocked()) return;
+      snapTo(face);
+    });
     faceButtons.set(face, btn);
     faceRow.appendChild(btn);
   }
   const homeButton = makeButton('3D view');
   homeButton.dataset.arrange = 'plane:3d';
-  homeButton.addEventListener('click', showHome);
+  homeButton.addEventListener('click', () => {
+    if (viewChangeLocked()) return;
+    showHome();
+  });
   faceRow.appendChild(homeButton);
 
   const toggleRow = document.createElement('div');
@@ -461,6 +472,7 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
       event.preventDefault();
       event.stopPropagation();
       if (performance.now() < multiTouchUntil) return;
+      if (viewChangeLocked()) return;
       // Fixed-to-cube: press activates immediately (settling can't swallow it).
       if (preferences.cornerLayout !== 'free') {
         setCornerViewByIndex(index);
@@ -646,12 +658,13 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
   }
 
   function followLayout(durationMs: number): void {
+    if (layoutRaf !== null) cancelAnimationFrame(layoutRaf);
     const until = performance.now() + durationMs;
     const step = (): void => {
       layoutCornerButtons();
-      if (performance.now() < until) requestAnimationFrame(step);
+      layoutRaf = performance.now() < until ? requestAnimationFrame(step) : null;
     };
-    requestAnimationFrame(step);
+    layoutRaf = requestAnimationFrame(step);
   }
 
   function runAction(action: string): void {
@@ -733,10 +746,15 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
     orientation = mat3Mul(axisRotation(axis, deg), orientation);
   }
 
+  function viewChangeLocked(): boolean {
+    return performance.now() - viewChangeAt < VIEW_COOLDOWN;
+  }
+
   function setCornerView(next: Mat3): void {
     setAutoRotate(false);
     activeFace = null;
-    orientation = next;
+    viewChangeAt = performance.now();
+    orientation = flipped ? mat3Mul(rotZ(180), next) : next;
     applyOrientation(true);
   }
 
@@ -755,6 +773,7 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
   function snapTo(face: FaceId): void {
     setAutoRotate(false);
     clearCornerActive();
+    viewChangeAt = performance.now();
     activeFace = face;
     const base = snapOrientation(face);
     orientation = flipped ? mat3Mul(rotZ(180), base) : base;
@@ -788,6 +807,7 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
   function showHome(): void {
     setAutoRotate(false);
     clearCornerActive();
+    viewChangeAt = performance.now();
     activeFace = null;
     orientation = homeOrientation();
     applyOrientation(true);
@@ -816,6 +836,7 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
     strip.addEventListener('click', (event) => {
       event.stopPropagation();
       if (performance.now() < multiTouchUntil) return;
+      if (viewChangeLocked()) return;
       snapTo(target);
     });
   }

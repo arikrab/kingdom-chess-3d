@@ -909,76 +909,105 @@ body {
   }
 }
 
-/* ---------- 2D flat net mode (all six boards unfolded) ---------- */
+/* ---------- 2D flat net view (all six boards unfolded, playable) ---------- */
 
-.scene.is-2d {
-  perspective: none;
-  display: block;
-  padding: 16px 16px 190px;
-  overflow: auto;
-  touch-action: none;
-  cursor: grab;
+.scene.is-flat-hidden {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.flat-net {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  overflow: hidden;
   background:
     radial-gradient(circle at 30% 10%, rgba(30, 60, 100, 0.35), transparent 60%),
     #060a14;
 }
 
-.scene.is-2d .cube {
-  position: relative;
-  width: 1528px;
-  height: 1276px;
-  transform-origin: top left;
-  transform-style: flat;
-}
-
-.scene.is-2d .face {
+.flat-net-scroller {
   position: absolute;
-  inset: auto;
-  width: 360px;
-  height: 360px;
-  transform: none !important;
-  border-radius: 10px;
+  inset: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-x pan-y;
+  -webkit-overflow-scrolling: touch;
 }
 
-/* Belt in cube order: North → East → South → West. */
-.scene.is-2d .face[data-face='north'] {
-  left: 20px;
-  top: 520px;
-}
-.scene.is-2d .face[data-face='east'] {
-  left: 396px;
-  top: 520px;
-}
-.scene.is-2d .face[data-face='south'] {
-  left: 772px;
-  top: 520px;
-}
-.scene.is-2d .face[data-face='west'] {
-  left: 1148px;
-  top: 520px;
-}
-/* Top above North (row 7 touches North row 0); Bottom below South flipped. */
-.scene.is-2d .face[data-face='top'] {
-  left: 20px;
-  top: 144px;
-}
-.scene.is-2d .face[data-face='bottom'] {
-  left: 772px;
-  top: 896px;
-  transform: rotate(180deg) !important;
+.flat-net-content {
+  display: flex;
+  align-items: stretch;
+  padding: 70px 80px 200px;
+  width: max-content;
 }
 
-.scene.is-2d .edge-indicator {
-  display: none !important;
+.flat-column {
+  display: grid;
+  grid-template-rows: 300px auto 300px;
+  align-items: center;
+  justify-items: center;
+  gap: 8px;
+  padding: 0 24px;
 }
 
-.scene.is-2d .piece {
+.flat-zone {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.flat-board {
+  position: relative;
+  width: 340px;
+  height: 340px;
+  flex: none;
+}
+
+.flat-board--top,
+.flat-board--bottom {
+  width: 200px;
+  height: 200px;
+}
+
+.flat-board-inner {
+  position: relative !important;
+  inset: auto !important;
+  width: 100% !important;
+  height: 100% !important;
+  border-radius: 8px;
+  transform: rotate(var(--flat-rot, 0deg)) !important;
+  transform-style: flat !important;
+  backface-visibility: visible !important;
+}
+
+.flat-board-inner .piece {
   transform: none !important;
   opacity: 1 !important;
+}
+
+.flat-board-label {
+  position: absolute;
+  top: -20px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #9fb4d4;
+  white-space: nowrap;
 }
 
 .hud--flat .corner-nav,
 .hud--flat .btn[data-arrange='auto-rotate'],
 .hud--flat .move-log-list {
+  display: none !important;
+}
+
+/* Flat copies: hide cube-only overlays (portals, edge arrows). */
+.flat-board-inner .portal-layer,
+.flat-board-inner .edge-indicator {
   display: none !important;
 }

@@ -1,4 +1,6 @@
 import { ScreenOrientation } from '@capacitor/screen-orientation';
+import { createFlatNet } from '../flat/flatNet';
+import type { FlatNet } from '../flat/flatNet';
 import { FACE_IDS, SNAP_ROTATIONS, stepCardinal } from '../../engine';
 import {
   bindingMap,
@@ -378,9 +380,7 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
   let layoutRaf: number | null = null;
   /** 2D flat net view (all six boards unfolded). */
   let flatMode = false;
-  let flatZoom = 1;
-  const FLAT_ZOOM_MIN = 0.4;
-  const FLAT_ZOOM_MAX = 2;
+  let flatNet: FlatNet | null = null;
   let downSquare: Square | null = null;
   let downStartX = 0;
   let downStartY = 0;
@@ -758,19 +758,14 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
     }
   }
 
-  function applyFlatTransform(): void {
-    cube.style.transformOrigin = 'top left';
-    cube.style.transform = flatMode ? `scale(${flatZoom})` : '';
-    if (!flatMode) cube.style.transformOrigin = '';
-  }
-
-  /** Scroll the flat net so a board is centred. */
-  function centerFace(face: FaceId): void {
-    const el = faceElements.get(face);
-    if (!el) return;
-    const left = el.offsetLeft * flatZoom - (scene.clientWidth - el.offsetWidth * flatZoom) / 2;
-    const top = el.offsetTop * flatZoom - (scene.clientHeight - el.offsetHeight * flatZoom) / 2;
-    scene.scrollTo({ left: Math.max(0, left), top: Math.max(0, top), behavior: 'smooth' });
+  function ensureFlatNet(): FlatNet {
+    if (flatNet) return flatNet;
+    flatNet = createFlatNet({
+      faces: faceElements,
+      onSquareTap: (face, row, col) => options.onSquareTap?.({ face, row, col }),
+    });
+    (scene.parentElement ?? document.body).append(flatNet.element);
+    return flatNet;
   }
 
   function setViewMode(mode: '3d' | '2d'): void {
@@ -779,25 +774,25 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
     flatMode = next;
     setAutoRotate(false);
     clearCornerActive();
-    scene.classList.toggle('is-2d', flatMode);
     hud.classList.toggle('hud--flat', flatMode);
     viewModeButton.textContent = flatMode ? '3D board' : '2D view';
     viewModeButton.classList.toggle('is-active', flatMode);
     if (flatMode) {
-      flatZoom = 1;
-      cube.style.transition = 'none';
-      applyFlatTransform();
-      scene.scrollLeft = 0;
-      scene.scrollTop = 0;
-      activeFace = null;
-      updateStatus();
+      const net = ensureFlatNet();
+      net.element.hidden = false;
+      net.setFlipped(flipped);
+      net.focusFace(activeFace ?? 'north');
+      scene.classList.add('is-flat-hidden');
     } else {
+      scene.classList.remove('is-flat-hidden');
+      if (flatNet) flatNet.element.hidden = true;
       zoom = 1;
       viewChangeAt = performance.now();
       activeFace = null;
       orientation = homeOrientation();
       applyOrientation(true);
     }
+    updateStatus();
   }
 
   function toggleViewMode(): void {
@@ -808,8 +803,6 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
 
   function applyOrientation(animate: boolean, durationMs = 300): void {
     if (flatMode) {
-      cube.style.transition = 'none';
-      applyFlatTransform();
       updateStatus();
       return;
     }
@@ -859,7 +852,7 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
     viewChangeAt = performance.now();
     activeFace = face;
     if (flatMode) {
-      centerFace(face);
+      flatNet?.focusFace(face);
       updateStatus();
       return;
     }
@@ -876,6 +869,7 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
   function setFlip(flip: boolean): void {
     flipped = flip;
     cube.classList.toggle('is-flipped', flip);
+    flatNet?.setFlipped(flip);
     if (activeFace) {
       snapTo(activeFace);
     } else {
@@ -894,7 +888,7 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
   function focusSquare(square: Square): void {
     if (flatMode) {
       activeFace = square.face;
-      centerFace(square.face);
+      flatNet?.focusFace(square.face);
       updateStatus();
       return;
     }
@@ -1134,20 +1128,6 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
     if (activePointers.has(event.pointerId)) {
       activePointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
     }
-    if (flatMode && activePointers.size === 2 && pinchStartDistance > 0) {
-      const points = [...activePointers.values()];
-      const first = points[0];
-      const second = points[1];
-      if (first && second) {
-        const distance = Math.hypot(first.x - second.x, first.y - second.y);
-        flatZoom = Math.min(
-          FLAT_ZOOM_MAX,
-          Math.max(FLAT_ZOOM_MIN, pinchStartZoom * (distance / pinchStartDistance)),
-        );
-        applyFlatTransform();
-      }
-      return;
-    }
     if (activePointers.size === 2 && pinchStartDistance > 0) {
       const points = [...activePointers.values()];
       const first = points[0];
@@ -1179,11 +1159,6 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
       const dy = event.clientY - lastY;
       lastX = event.clientX;
       lastY = event.clientY;
-      if (flatMode) {
-        scene.scrollLeft -= dx;
-        scene.scrollTop -= dy;
-        return;
-      }
       activeFace = null;
       if (event.shiftKey) {
         // Shift + drag = roll the board in its own plane (Z axis).
@@ -1246,14 +1221,6 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
 
   function onWheel(event: WheelEvent): void {
     event.preventDefault();
-    if (flatMode) {
-      flatZoom = Math.min(
-        FLAT_ZOOM_MAX,
-        Math.max(FLAT_ZOOM_MIN, flatZoom * (1 - event.deltaY * 0.0015)),
-      );
-      applyFlatTransform();
-      return;
-    }
     zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom * (1 - event.deltaY * 0.0015)));
     applyOrientation(false);
   }

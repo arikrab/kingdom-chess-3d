@@ -183,6 +183,8 @@ export function createFlatNet(options: FlatNetOptions): FlatNet {
 
   // ---- touch: one finger pans, two fingers zoom (never both) ----
   let panLast: { x: number; y: number } | null = null;
+  let panOrigin: { x: number; y: number } | null = null;
+  let panMoved = false;
   let pinchStartDistance = 0;
   let pinchStartZoom = 1;
   let pinching = false;
@@ -213,6 +215,8 @@ export function createFlatNet(options: FlatNetOptions): FlatNet {
       }
       const first = event.touches[0];
       panLast = first ? { x: first.clientX, y: first.clientY } : null;
+      panOrigin = panLast;
+      panMoved = false;
     },
     { passive: true },
   );
@@ -248,6 +252,13 @@ export function createFlatNet(options: FlatNetOptions): FlatNet {
       if (event.touches.length !== 1 || !panLast) return;
       const first = event.touches[0];
       if (!first) return;
+      // Let small finger jitter count as a tap: only start panning once the
+      // finger has actually moved, otherwise the click would be cancelled.
+      if (!panMoved && panOrigin) {
+        const moved = Math.hypot(first.clientX - panOrigin.x, first.clientY - panOrigin.y);
+        if (moved < 7) return;
+        panMoved = true;
+      }
       event.preventDefault();
       scroller.scrollLeft -= first.clientX - panLast.x;
       scroller.scrollTop -= first.clientY - panLast.y;
@@ -258,6 +269,8 @@ export function createFlatNet(options: FlatNetOptions): FlatNet {
 
   element.addEventListener('touchend', () => {
     panLast = null;
+    panOrigin = null;
+    panMoved = false;
     pinchStartDistance = 0;
     setPinching(false);
   });

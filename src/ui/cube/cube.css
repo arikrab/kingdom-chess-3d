@@ -857,47 +857,15 @@ body {
 }
 
 
-/* Phones: the 8 multi-kingdom (corner) views as a compact HUD strip. */
-.corner-caption {
-  display: none;
-}
 
-.corner-nav.is-compact {
-  position: static;
-  inset: auto;
-  display: flex;
-  gap: 6px;
-  width: 100%;
-  overflow-x: auto;
-  pointer-events: auto;
-  padding: 0 8px 2px;
-  justify-content: safe center;
-  -webkit-overflow-scrolling: touch;
-  scrollbar-width: none;
-}
 
-.corner-nav.is-compact::-webkit-scrollbar {
-  display: none;
-}
-
-.corner-nav.is-compact .corner-btn {
-  position: static;
-  transform: none;
-  flex: 0 0 auto;
-  min-width: 0;
-  padding: 6px 9px;
-  font-size: 10.5px;
-  border-radius: 8px;
-  opacity: 0.92;
-}
-
+/* Phones: floating corner-view buttons around the cube corners. */
 @media (max-width: 760px), (pointer: coarse) {
-  .corner-caption {
-    display: block;
+  .corner-btn {
+    min-width: 44px;
+    padding: 5px 6px;
     font-size: 9.5px;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--muted);
-    text-align: center;
+    border-radius: 8px;
+    opacity: 0.92;
   }
 }

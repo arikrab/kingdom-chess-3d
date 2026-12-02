@@ -366,6 +366,8 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
   let pinchStartZoom = 1;
   /** Two-finger twist: last angle between the two touches (radians). */
   let pinchLastAngle = 0;
+  /** Suppresses tap actions briefly after a two-finger gesture. */
+  let multiTouchUntil = 0;
   let downSquare: Square | null = null;
   let downStartX = 0;
   let downStartY = 0;
@@ -458,6 +460,7 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
     btn.addEventListener('pointerdown', (event) => {
       event.preventDefault();
       event.stopPropagation();
+      if (performance.now() < multiTouchUntil) return;
       // Fixed-to-cube: press activates immediately (settling can't swallow it).
       if (preferences.cornerLayout !== 'free') {
         setCornerViewByIndex(index);
@@ -502,21 +505,8 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
   hint.textContent =
     'Drag board to rotate · Shift+drag = Z roll · 1-6 faces · 0 = 3D view · a/s/z/x = Top corner views · Shift+a/s/z/x = Bottom corner views · tap a green edge arrow = switch to the kingdom across it';
 
-  // Phones have no room for the 8 floating corner buttons; show them as a
-  // compact scrollable strip inside the bottom HUD instead.
-  const compactCornerNav =
-    window.matchMedia?.('(max-width: 760px), (pointer: coarse)').matches ?? false;
-  if (compactCornerNav) cornerNav.classList.add('is-compact');
-  const cornerCaption = document.createElement('div');
-  cornerCaption.className = 'corner-caption';
-  cornerCaption.textContent = 'Corner views — tap to see 3 kingdoms';
-  if (compactCornerNav) {
-    controls.append(faceRow, toggleRow, cornerCaption, cornerNav, hint);
-    hud.append(brand, status, dpad, controls);
-  } else {
-    controls.append(faceRow, toggleRow, hint);
-    hud.append(brand, status, dpad, controls, cornerNav);
-  }
+  controls.append(faceRow, toggleRow, hint);
+  hud.append(brand, status, dpad, controls, cornerNav);
 
   // Options / key-binding gear (desktop only; phones get a simplified UI later).
   if (options.onOpenOptions && supportsOptionsUi()) {
@@ -584,7 +574,6 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
   }
 
   function layoutCornerButtons(): void {
-    if (compactCornerNav) return;
     if (preferences.cornerLayout === 'free') {
       applyCornerPositions();
       return;
@@ -611,10 +600,11 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
 
     const clamp = (value: number, min: number, max: number): number =>
       Math.min(max, Math.max(min, value));
-    const marginX = 34;
-    const marginTop = 26;
+    const mobile = window.matchMedia?.('(max-width: 760px), (pointer: coarse)').matches ?? false;
+    const marginX = mobile ? 24 : 34;
+    const marginTop = mobile ? 96 : 26;
     // Keep the bottom-corner buttons above the plane switcher / auto-rotate row.
-    const marginBottom = 170;
+    const marginBottom = mobile ? 232 : 170;
     const bottomLimit = window.innerHeight - marginBottom;
     const positions = cornerButtons.map((entry) => {
       const point = project({
@@ -626,7 +616,7 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
       const dy = point.y - frame.centerY;
       const distance = Math.hypot(dx, dy) || 1;
       // Push just past the 48px edge shifters so the button sits in the gap.
-      const push = 52;
+      const push = mobile ? 40 : 52;
       return {
         x: clamp(point.x + (dx / distance) * push, marginX, window.innerWidth - marginX),
         y: clamp(point.y + (dy / distance) * push, marginTop, bottomLimit),
@@ -639,8 +629,10 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
           const a = positions[i];
           const b = positions[j];
           if (!a || !b) continue;
-          if (Math.abs(a.x - b.x) < 78 && Math.abs(a.y - b.y) < 36) {
-            b.y = clamp(b.y + 36, marginTop, bottomLimit);
+          const minDx = mobile ? 54 : 78;
+          const minDy = mobile ? 30 : 36;
+          if (Math.abs(a.x - b.x) < minDx && Math.abs(a.y - b.y) < minDy) {
+            b.y = clamp(b.y + minDy, marginTop, bottomLimit);
           }
         }
       }
@@ -821,11 +813,9 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
     const target = adjacentFace(face, edge);
     strip.title = `Go to the ${FACE_LABELS[target]} kingdom`;
     strip.setAttribute('aria-label', strip.title);
-    strip.addEventListener('pointerdown', (event) => {
-      event.stopPropagation();
-    });
     strip.addEventListener('click', (event) => {
       event.stopPropagation();
+      if (performance.now() < multiTouchUntil) return;
       snapTo(target);
     });
   }
@@ -956,9 +946,10 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
     scene.setPointerCapture(event.pointerId);
     activePointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
     if (activePointers.size === 2) {
-      // Two fingers: pinch to zoom, no drag/tap.
+      // Two fingers: pinch/twist, no drag/tap (and no green-arrow taps).
       dragging = false;
       downSquare = null;
+      multiTouchUntil = performance.now() + 500;
       const points = [...activePointers.values()];
       const first = points[0];
       const second = points[1];

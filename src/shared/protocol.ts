@@ -26,6 +26,7 @@ export const EVENTS = {
   gameDrawAccept: 'game.draw.accept',
   gameDrawDecline: 'game.draw.decline',
   gameOver: 'game.over',
+  gameError: 'game.error',
   spectateJoin: 'spectate.join',
   spectateLeave: 'spectate.leave',
   presence: 'presence',

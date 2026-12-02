@@ -2,6 +2,9 @@ export interface ServerEnv {
   readonly port: number;
   readonly host: string;
   readonly nodeEnv: string;
+  readonly authSecret: string;
+  readonly matchIntervalMs: number;
+  readonly tickIntervalMs: number;
 }
 
 export function readEnv(env: NodeJS.ProcessEnv = process.env): ServerEnv {
@@ -11,5 +14,8 @@ export function readEnv(env: NodeJS.ProcessEnv = process.env): ServerEnv {
     port,
     host: env.HOST ?? '0.0.0.0',
     nodeEnv: env.NODE_ENV ?? 'development',
+    authSecret: env.AUTH_SECRET ?? 'dev-secret-change-me',
+    matchIntervalMs: 1_000,
+    tickIntervalMs: 1_000,
   };
 }

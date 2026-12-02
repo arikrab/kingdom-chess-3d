@@ -134,10 +134,10 @@ max ±12), favourite wins/loses less. Matchmaking band ±75, +50 every 8 s, cap 
 | Milestone | Status |
 |---|---|
 | M0 Shared structure + server skeleton (Fastify + Socket.IO `/health` + engine reuse) | [x] |
-| M1 Auth (Supabase email/password + guest, profiles, JWT) | [ ] |
+| M1 Auth (Supabase email/password + guest, profiles, JWT) | [ ] blocked on Supabase project URL/keys |
 | M2 Rating module (`src/shared/rating.ts`, 15 unit tests) | [x] |
-| M3 Matchmaking + live game (queue, widening, rooms, authoritative moves, clocks, resign/draw) | [~] matchmaker + game-session core done (+25 tests); socket/room wiring pending auth |
-| M4 Persistence + replay + live spectate | [ ] |
+| M3 Matchmaking + live game (queue, widening, rooms, authoritative moves, clocks, resign/draw) | [x] in-memory end-to-end (auth stub → queue → match → move → resign) via smoke |
+| M4 Persistence + replay + live spectate | [~] transport wire events done; DB writes/replay pending Supabase |
 | M5 Friends & presence | [ ] |
 | M6 Client integration | [ ] |
 | M7 Hardening, load test, deploy | [ ] |
@@ -259,6 +259,7 @@ max ±12), favourite wins/loses less. Matchmaking band ±75, +50 every 8 s, cap 
 | 95 | `feat(mp): M0+M2 — shared rating module (15 tests), shared protocol types, server workspace (Fastify+Socket.IO, engine reuse) + server CI` | tsc (app+engine+shared+server) + vitest + server smoke | [x] |
 | 96 | `feat(mp): matchmaking queue logic (±75, +50/8s, cap ±400, mutual-band match) + 11 tests` | tsc + vitest | [x] |
 | 97 | `feat(mp): server-authoritative game session core (validated moves, clocks+increment, timeout/resign/draw/abandon) + 14 tests` | tsc + vitest | [x] |
+| 98 | `feat(mp): in-memory rooms + Socket.IO transport (guest auth stub, queue→match, moves/clocks/over, spectate, draw offers, disconnect grace) + e2e smoke` | tsc + vitest + `server:smoke` | [x] |
 
 ---
 
@@ -361,6 +362,7 @@ max ±12), favourite wins/loses less. Matchmaking band ±75, +50 every 8 s, cap 
 | v0.93 | **Multiplayer phase started — M0 + M2.** (1) **M2 rating**: `src/shared/rating.ts` implements the agreed Elo (start 800, base ±7, first 75 free, +1 per extra 50, cap 5 levels → max ±12, favourite wins/loses less, zero-sum) with **15 exhaustive unit tests** (187→202 total). (2) **M0 shared structure**: `src/shared/protocol.ts` (Socket.IO event names, move/queue/match/state/clock/game-over/presence payload types, time controls 5+0/10+0/15+10) shared by client & server; shared code is enforced DOM-free via `tsconfig.engine.json`. (3) **Server workspace**: `server/` package (`@kingdoms/server`, Fastify 5 + Socket.IO 4 + tsx) with `/health` returning engine/protocol versions and a Socket.IO handshake; verified live (health JSON + handshake sid). (4) Root `typecheck` now covers the server; new `.github/workflows/server.yml` (npm ci root+server, typecheck, tests, selfplay). Root gate: typecheck 4 projects, 202 tests, build, selfplay 4/4 green. | user: plan multiplayer, go with hosting option A |
 | v0.94 | **Matchmaking logic (M3 slice).** `src/shared/matchmaking.ts`: pure `bandFor()` (±75 start, +50 every 8 s, cap ±400) and `findMatch()` (longest-waiting first, closest-rated opponent, pair must fit **both** players' current bands — mutual consent). 11 unit tests (213 total): band boundaries/cap, immediate close match, no match for wide gaps, match after both wait, closest-opponent choice, oldest-first ordering, empty/single queue. Typecheck green across app/engine/shared/server. | planner |
 | v0.95 | **Authoritative game-session core (M3 slice).** `src/shared/game-session.ts`: creates a session from the standard setup, resolves wire `{from,to,promotion}` into the engine's full legal `Move` via `generateMoves` (so castling/en-passant/promotion flags are inferred server-side, never trusted from the client), applies it with `applyMove`, and derives endings. Server-owned clocks: base from the time control, elapsed deducted, increment added to the mover, inactive clock frozen; `tick()` flags the active player (`resign` → opponent wins) and rejects late moves; `resignPlayer`/`agreeDrawSession`/`abandonPlayer` (disconnect grace) finish the game with typed reasons. 14 unit tests (227 total): legal move + turn flip + clock deduction, increment, waiting-clock freeze, wrong turn/unknown/illegal/no-piece/promotion-required, resign, draw, abandon, timeout on tick and on a late move. Typecheck (app+engine+shared+server), build, selfplay 4/4 green. | planner |
+| v0.96 | **Playable in-memory multiplayer server (M3 complete, M4 transport).** `src/shared/room-manager.ts`: room registry owning a `GameSession` + spectators + pending draw offer + per-side disconnect deadlines (`markDisconnected`/`markReconnected`), `move`/`resign`/`abandon`/draw-offer handshake, and a `tick(now)` driver that flags clocks and expired grace windows. 10 tests (237 total). `server/`: temporary HMAC guest auth (`POST /guest` → token + 800-Elo profile, stateless, no passwords yet), full Socket.IO transport (`auth`, `queue.join/leave`, matchmaking poll creating rooms every second, `game.move/resign/draw.*`, `game.state/clock/over/error`, `spectate.join/leave`, presence), and `server/scripts/smoke.ts` — an end-to-end test that connects two guests, queues, matches, plays a move (asserting the serialized state advanced) and resigns (asserting the winner). Smoke passes. Replaced the placeholder `server.welcome` handshake. `server/env.example` documents `PORT`/`AUTH_SECRET`/Supabase keys. Gates: typecheck 4 projects, 237 tests, build, selfplay 4/4. | planner |
 
 **Design decisions (changelog):**
 - **2D boards on a CSS 3D cube, not WebGL/Three.js** — portability (Capacitor/

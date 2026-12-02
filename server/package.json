@@ -3,11 +3,12 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "Kingdoms multiplayer server — auth, matchmaking, game rooms, persistence.",
+  "description": "Kingdoms multiplayer server \u2014 auth, matchmaking, game rooms, persistence.",
   "scripts": {
     "dev": "tsx watch src/index.ts",
     "start": "tsx src/index.ts",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "smoke": "tsx scripts/smoke.ts"
   },
   "engines": {
     "node": ">=20"
@@ -18,6 +19,7 @@
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
+    "socket.io-client": "^4.8.4",
     "tsx": "^4.23.15"
   }
 }

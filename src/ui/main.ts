@@ -41,6 +41,8 @@ const game = createGameController({
   onMove: (move) => controls?.highlightPlane(move.to.face),
   onRematch: () => { gameRef?.setTestMode(false); gameRef?.loadState(createDemoGame()); },
   onMainMenu: () => menu?.show(),
+  // Double-tap an empty square to lock/focus that kingdom.
+  onEmptyDoubleTap: (square) => controls?.focusSquare(square),
   // Ads are a no-op in the browser build (see src/ui/native/ads.ts).
   onGameOver: () => {
     void maybeShowInterstitialAfterGame();

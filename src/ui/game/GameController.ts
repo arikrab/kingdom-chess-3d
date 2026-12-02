@@ -83,6 +83,8 @@ export function createGameController(options: {
   /** Game-over overlay actions. */
   onRematch?: () => void;
   onMainMenu?: () => void;
+  /** Double-tap on an empty square — lock/focus that kingdom on the board. */
+  onEmptyDoubleTap?: (square: Square) => void;
   /** Called once each time a game ends (for ads, analytics, ...). */
   onGameOver?: () => void;
   /** Notified after every state change (for save/resume). */
@@ -768,8 +770,28 @@ export function createGameController(options: {
     scheduleBot();
   }
 
+  let lastEmptyTap: { key: string; at: number } | null = null;
+
   function onTap(square: Square): void {
     if (isGameOver()) return;
+    const tapKey = squareKey(square);
+    const tappedPiece = state.board[tapKey];
+    if (!tappedPiece) {
+      const now = performance.now();
+      if (lastEmptyTap && lastEmptyTap.key === tapKey && now - lastEmptyTap.at < 380) {
+        lastEmptyTap = null;
+        options.onEmptyDoubleTap?.(square);
+        const el = squareEl(square);
+        if (el) {
+          el.classList.add('is-lock-pulse');
+          window.setTimeout(() => el.classList.remove('is-lock-pulse'), 620);
+        }
+        return;
+      }
+      lastEmptyTap = { key: tapKey, at: now };
+    } else {
+      lastEmptyTap = null;
+    }
     if (bot && state.activePlayer === bot.color) return;
     const move = legalMoves.find((m) => sameSquare(m.to, square));
     if (move) {

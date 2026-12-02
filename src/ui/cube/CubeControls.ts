@@ -333,6 +333,8 @@ export interface CubeControls {
   resetView(): void;
   /** When true, snapped boards are rotated 180° (Black's perspective). */
   setFlip(flip: boolean): void;
+  /** Double-tap on an empty square: lock/focus that kingdom (toggle back to the 3D view). */
+  focusSquare(square: Square): void;
   /** Apply the options screen's preferences (keys, sizes, button order). */
   applyPreferences(preferences: Preferences): void;
   /** Highlight the HUD plane button + face where the last move was played. */
@@ -515,7 +517,7 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
   const hint = document.createElement('div');
   hint.className = 'hint';
   hint.textContent =
-    'Drag board to rotate · Shift+drag = Z roll · 1-6 faces · 0 = 3D view · a/s/z/x = Top corner views · Shift+a/s/z/x = Bottom corner views · tap a green edge arrow = switch to the kingdom across it';
+    'Drag board to rotate · Shift+drag = Z roll · 1-6 faces · 0 = 3D view · a/s/z/x = Top corner views · Shift+a/s/z/x = Bottom corner views · tap a green edge arrow = switch kingdoms · double-tap an empty square = focus its kingdom';
 
   controls.append(faceRow, toggleRow, hint);
   hud.append(brand, status, dpad, controls, cornerNav);
@@ -692,7 +694,7 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
     ]
       .map((combo) => describeCombo(combo ?? ''))
       .join('/');
-    hint.textContent = `Drag to rotate · Shift+drag = Z roll · ${faceKeys} = faces · ${cornerKeys} (+Shift) = corner views · tap a green edge arrow to switch kingdoms`;
+    hint.textContent = `Drag to rotate · Shift+drag = Z roll · ${faceKeys} = faces · ${cornerKeys} (+Shift) = corner views · tap a green edge arrow to switch kingdoms · double-tap an empty square to focus it`;
   }
 
   /** Apply options: key bindings, indicator sizes and plane-button order. */
@@ -796,6 +798,29 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
       orientation = homeOrientation();
       applyOrientation(true);
     }
+    updateStatus();
+  }
+
+  let focusLock: FaceId | null = null;
+  const FOCUS_ZOOM = 1.45;
+
+  /** Double-tap on an empty square: snap that kingdom upright and zoom in. */
+  function focusSquare(square: Square): void {
+    if (focusLock === square.face && zoom > 1.1) {
+      focusLock = null;
+      zoom = 1;
+      showHome();
+      return;
+    }
+    setAutoRotate(false);
+    clearCornerActive();
+    viewChangeAt = performance.now();
+    activeFace = square.face;
+    const base = snapOrientation(square.face);
+    orientation = flipped ? mat3Mul(rotZ(180), base) : base;
+    zoom = Math.min(MAX_ZOOM, FOCUS_ZOOM);
+    focusLock = square.face;
+    applyOrientation(true);
     updateStatus();
   }
 
@@ -1187,6 +1212,7 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
     snapTo,
     resetView: showHome,
     setFlip,
+    focusSquare,
     applyPreferences,
     highlightPlane,
     dispose: () => {

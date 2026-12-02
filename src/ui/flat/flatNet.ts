@@ -237,6 +237,12 @@ export function createFlatNet(options: FlatNetOptions): FlatNet {
         const factor = zoom / startZoom;
         scroller.scrollLeft = (scrollX + midX) * factor - midX;
         scroller.scrollTop = (scrollY + midY) * factor - midY;
+        // Keep the looping window valid for the new zoom level.
+        const cycle = cycleWidth * zoom;
+        if (cycle > 0) {
+          while (scroller.scrollLeft > cycle * 2) scroller.scrollLeft -= cycle;
+          while (scroller.scrollLeft < cycle * 0.5) scroller.scrollLeft += cycle;
+        }
         return;
       }
       if (event.touches.length !== 1 || !panLast) return;
@@ -273,8 +279,10 @@ export function createFlatNet(options: FlatNetOptions): FlatNet {
   // ---- seamless horizontal wrap ----
   scroller.addEventListener('scroll', () => {
     if (cycleWidth <= 0) return;
-    if (scroller.scrollLeft > cycleWidth * 2) scroller.scrollLeft -= cycleWidth;
-    else if (scroller.scrollLeft < cycleWidth * 0.5) scroller.scrollLeft += cycleWidth;
+    // Scroll units scale with the pinch zoom, so wrap on the scaled cycle.
+    const cycle = cycleWidth * zoom;
+    if (scroller.scrollLeft > cycle * 2) scroller.scrollLeft -= cycle;
+    else if (scroller.scrollLeft < cycle * 0.5) scroller.scrollLeft += cycle;
   });
 
   function focusFace(face: FaceId): void {
@@ -284,9 +292,16 @@ export function createFlatNet(options: FlatNetOptions): FlatNet {
     );
     const target = candidates[1] ?? candidates[0];
     if (!target) return;
+    const scale = zoom;
     scroller.scrollTo({
-      left: Math.max(0, target.offsetLeft - (scroller.clientWidth - target.offsetWidth) / 2),
-      top: Math.max(0, target.offsetTop - (scroller.clientHeight - target.offsetHeight) / 2),
+      left: Math.max(
+        0,
+        target.offsetLeft * scale - (scroller.clientWidth - target.offsetWidth * scale) / 2,
+      ),
+      top: Math.max(
+        0,
+        target.offsetTop * scale - (scroller.clientHeight - target.offsetHeight * scale) / 2,
+      ),
       behavior: 'smooth',
     });
   }

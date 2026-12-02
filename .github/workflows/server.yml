@@ -1,0 +1,31 @@
+name: Server
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'server/**'
+      - 'src/engine/**'
+      - 'src/shared/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/server.yml'
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: cd server && npm ci
+      - name: Typecheck (app + engine + shared + server)
+        run: npm run typecheck
+      - name: Tests
+        run: npm test
+      - name: Self-play invariants
+        run: npm run selfplay

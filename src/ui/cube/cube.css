@@ -931,7 +931,8 @@ body {
   inset: 0;
   overflow: auto;
   overscroll-behavior: contain;
-  touch-action: pan-x pan-y;
+  /* Touch gestures are handled in JS: one finger pans, two fingers zoom. */
+  touch-action: none;
   -webkit-overflow-scrolling: touch;
 }
 
@@ -944,11 +945,12 @@ body {
 
 .flat-column {
   display: grid;
-  grid-template-rows: 300px auto 300px;
+  /* 480px zones fit a full-size board rotated by ±90°. */
+  grid-template-rows: 480px auto 480px;
   align-items: center;
   justify-items: center;
   gap: 8px;
-  padding: 0 24px;
+  padding: 0 90px;
 }
 
 .flat-zone {
@@ -968,8 +970,8 @@ body {
 
 .flat-board--top,
 .flat-board--bottom {
-  width: 200px;
-  height: 200px;
+  width: 340px;
+  height: 340px;
 }
 
 .flat-board-inner {

@@ -181,34 +181,60 @@ export function createFlatNet(options: FlatNetOptions): FlatNet {
     options.onSquareTap(face as FaceId, row, col);
   });
 
-  // ---- pinch zoom (gentle curve) ----
+  // ---- touch: one finger pans, two fingers zoom (never both) ----
+  let panLast: { x: number; y: number } | null = null;
   let pinchStartDistance = 0;
   let pinchStartZoom = 1;
+
+  function touchDistance(first: Touch, second: Touch): number {
+    return Math.hypot(first.clientX - second.clientX, first.clientY - second.clientY);
+  }
+
   element.addEventListener(
     'touchstart',
     (event) => {
-      if (event.touches.length !== 2) return;
-      const [a, b] = [event.touches[0], event.touches[1]];
-      if (!a || !b) return;
-      pinchStartDistance = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
-      pinchStartZoom = zoom;
+      if (event.touches.length === 2) {
+        const [a, b] = [event.touches[0], event.touches[1]];
+        if (!a || !b) return;
+        panLast = null;
+        pinchStartDistance = touchDistance(a, b);
+        pinchStartZoom = zoom;
+        return;
+      }
+      const first = event.touches[0];
+      panLast = first ? { x: first.clientX, y: first.clientY } : null;
     },
     { passive: true },
   );
+
   element.addEventListener(
     'touchmove',
     (event) => {
-      if (event.touches.length !== 2 || pinchStartDistance <= 0) return;
+      if (event.touches.length === 2) {
+        event.preventDefault();
+        const [a, b] = [event.touches[0], event.touches[1]];
+        if (!a || !b || pinchStartDistance <= 0) return;
+        const ratio = touchDistance(a, b) / pinchStartDistance;
+        zoom = clamp(pinchStartZoom * Math.pow(ratio, 0.5), ZOOM_MIN, ZOOM_MAX);
+        content.style.zoom = String(zoom);
+        return;
+      }
+      if (event.touches.length !== 1 || !panLast) return;
+      const first = event.touches[0];
+      if (!first) return;
       event.preventDefault();
-      const [a, b] = [event.touches[0], event.touches[1]];
-      if (!a || !b) return;
-      const distance = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
-      const ratio = distance / pinchStartDistance;
-      zoom = clamp(pinchStartZoom * Math.pow(ratio, 0.5), ZOOM_MIN, ZOOM_MAX);
-      content.style.zoom = String(zoom);
+      scroller.scrollLeft -= first.clientX - panLast.x;
+      scroller.scrollTop -= first.clientY - panLast.y;
+      panLast = { x: first.clientX, y: first.clientY };
     },
     { passive: false },
   );
+
+  element.addEventListener('touchend', () => {
+    panLast = null;
+    pinchStartDistance = 0;
+  });
+
   element.addEventListener('wheel', (event) => {
     if (!event.ctrlKey) return;
     event.preventDefault();

@@ -20,6 +20,8 @@ export interface FlatNetOptions {
 
 export interface FlatNet {
   readonly element: HTMLElement;
+  /** Pause/resume clone syncing (call with false when leaving 2D to save work). */
+  setActive(active: boolean): void;
   setFlipped(flipped: boolean): void;
   focusFace(face: FaceId): void;
   dispose(): void;
@@ -46,6 +48,7 @@ export function createFlatNet(options: FlatNetOptions): FlatNet {
   let flipped = false;
   let zoom = 1;
   let cycleWidth = 0;
+  let active = false;
   let activeFace: FaceId = 'north';
   const wrappers = new Map<FaceId, HTMLElement[]>();
   const observers: MutationObserver[] = [];
@@ -140,6 +143,7 @@ export function createFlatNet(options: FlatNetOptions): FlatNet {
 
   for (const [face, real] of options.faces) {
     const observer = new MutationObserver(() => {
+      if (!active) return;
       if (syncTimers.has(face)) return;
       const timer = window.setTimeout(() => {
         syncTimers.delete(face);
@@ -166,7 +170,8 @@ export function createFlatNet(options: FlatNetOptions): FlatNet {
     downAt = performance.now();
   });
   element.addEventListener('click', (event) => {
-    if (performance.now() - downAt > 600) return;
+    // Accept a deliberate (slow) press up to 1s; reject drags and stale taps.
+    if (performance.now() - downAt > 1000) return;
     if (Math.hypot(event.clientX - downX, event.clientY - downY) > 10) return;
     const target = event.target as HTMLElement | null;
     const square = target?.closest<HTMLElement>('.board-square');
@@ -321,6 +326,12 @@ export function createFlatNet(options: FlatNetOptions): FlatNet {
 
   return {
     element,
+    setActive(next: boolean): void {
+      active = next;
+      if (active) {
+        for (const face of options.faces.keys()) syncFace(face);
+      }
+    },
     setFlipped(next: boolean): void {
       if (next === flipped) return;
       flipped = next;

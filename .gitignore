@@ -27,3 +27,9 @@ android/local.properties
 *.iml
 .idea/
 ios/build/
+
+# Headless-Chrome debug profiles (CDP QA runs)
+.chrome-g/
+.chrome-store/
+.chrome-render/
+.chrome-qaqa/

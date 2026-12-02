@@ -779,13 +779,17 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
     viewModeButton.classList.toggle('is-active', flatMode);
     if (flatMode) {
       const net = ensureFlatNet();
+      net.setActive(true);
       net.element.hidden = false;
       net.setFlipped(flipped);
       net.focusFace(activeFace ?? 'north');
       scene.classList.add('is-flat-hidden');
     } else {
       scene.classList.remove('is-flat-hidden');
-      if (flatNet) flatNet.element.hidden = true;
+      if (flatNet) {
+        flatNet.setActive(false);
+        flatNet.element.hidden = true;
+      }
       zoom = 1;
       viewChangeAt = performance.now();
       activeFace = null;

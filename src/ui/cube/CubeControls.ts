@@ -382,6 +382,8 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
   let flatMode = false;
   let flatNet: FlatNet | null = null;
   let downSquare: Square | null = null;
+  /** Kingdom across the green edge arrow the pointer went down on, if any. */
+  let downEdgeTarget: FaceId | null = null;
   let downStartX = 0;
   let downStartY = 0;
 
@@ -962,6 +964,21 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
     });
   }
 
+  /**
+   * The kingdom a pointer-down lands on through a green edge arrow.
+   * The scene captures the pointer, so pointer events are retargeted to the
+   * scene and the arrow's own `click` never fires — the tap is resolved here.
+   */
+  function edgeTargetFrom(target: EventTarget | null): FaceId | null {
+    if (!(target instanceof Element)) return null;
+    const strip = target.closest<HTMLElement>('.edge-indicator');
+    if (!strip) return null;
+    const face = strip.closest<HTMLElement>('.face')?.dataset.face;
+    const edge = strip.dataset.edge;
+    if (face === undefined || !isFaceId(face) || !isEdgeKind(edge)) return null;
+    return adjacentFace(face, edge);
+  }
+
   function setAutoRotate(enabled: boolean): void {
     autoRotate = flatMode ? false : enabled;
     if (enabled) {
@@ -1097,10 +1114,12 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
     if (event.pointerType === 'mouse' && event.button !== 0) return;
     scene.setPointerCapture(event.pointerId);
     activePointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    downEdgeTarget = null;
     if (activePointers.size === 2) {
       // Two fingers: pinch/twist, no drag/tap (and no green-arrow taps).
       dragging = false;
       downSquare = null;
+      downEdgeTarget = null;
       multiTouchUntil = performance.now() + 500;
       const points = [...activePointers.values()];
       const first = points[0];
@@ -1120,6 +1139,7 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
     lastX = event.clientX;
     lastY = event.clientY;
     downSquare = squareFromTarget(event.target);
+    downEdgeTarget = edgeTargetFrom(event.target);
     downStartX = event.clientX;
     downStartY = event.clientY;
     activeFace = null;
@@ -1213,11 +1233,19 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
     dragging = false;
     const moved = Math.hypot(event.clientX - downStartX, event.clientY - downStartY);
     const tapped = downSquare;
+    const tappedEdge = downEdgeTarget;
     downSquare = null;
+    downEdgeTarget = null;
     if (scene.hasPointerCapture(event.pointerId)) {
       scene.releasePointerCapture(event.pointerId);
     }
     applyOrientation(false);
+    if (tappedEdge && moved < 6) {
+      if (performance.now() >= multiTouchUntil && !viewChangeLocked()) {
+        snapTo(tappedEdge);
+      }
+      return;
+    }
     if (tapped && moved < 6) {
       options.onSquareTap?.(tapped);
     }

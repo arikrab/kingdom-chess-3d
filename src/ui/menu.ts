@@ -256,6 +256,7 @@ export function createMenu(options: {
     showDpad: prefs.showDpad,
     orientation: prefs.orientation,
     viewMode: prefs.viewMode,
+    flipAsBlack: prefs.flipAsBlack,
   });
   let savedPreferences = clonePreferences(options.initialPreferences);
   let draftPreferences = clonePreferences(options.initialPreferences);
@@ -680,6 +681,11 @@ export function createMenu(options: {
       savedPreferences.showDpad,
       'The arrow / rotate pad around the cube.',
     );
+    const flipBlack = checkboxRow(
+      'Flip board when playing Black',
+      savedPreferences.flipAsBlack,
+      'Turn off to always view the cube from White’s side (2D and 3D).',
+    );
     const orientationRow = selectRow(
       'Screen orientation',
       savedPreferences.orientation,
@@ -702,6 +708,7 @@ export function createMenu(options: {
       backward.row,
       showArrows.row,
       showTilt.row,
+      flipBlack.row,
       orientationRow.row,
     );
 
@@ -738,6 +745,7 @@ export function createMenu(options: {
       const nextPreferences = clonePreferences(savedPreferences);
       nextPreferences.showEdgeArrows = showArrows.cb.checked;
       nextPreferences.showDpad = showTilt.cb.checked;
+      nextPreferences.flipAsBlack = flipBlack.cb.checked;
       const orientation = orientationRow.select.value;
       nextPreferences.orientation =
         orientation === 'portrait' || orientation === 'landscape' ? orientation : 'auto';

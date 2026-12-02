@@ -724,8 +724,12 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
   }
 
   function applyPreferences(next: Preferences): void {
+    const flipPreferenceChanged = next.flipAsBlack !== preferences.flipAsBlack;
     preferences = next;
     keyMap = bindingMap(next);
+    if (flipPreferenceChanged && !next.flipAsBlack && flipped) {
+      setFlip(false);
+    }
     document.body.classList.toggle('no-edge-arrows', !next.showEdgeArrows);
     document.body.classList.toggle('no-dpad', !next.showDpad);
     void applyOrientationPreference(next.orientation);
@@ -873,9 +877,16 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
   }
 
   function setFlip(flip: boolean): void {
-    flipped = flip;
-    cube.classList.toggle('is-flipped', flip);
-    flatNet?.setFlipped(flip);
+    // The player may prefer to keep White's perspective even as Black.
+    const effective = flip && preferences.flipAsBlack;
+    if (effective === flipped) {
+      cube.classList.toggle('is-flipped', effective);
+      flatNet?.setFlipped(effective);
+      return;
+    }
+    flipped = effective;
+    cube.classList.toggle('is-flipped', effective);
+    flatNet?.setFlipped(effective);
     if (activeFace) {
       snapTo(activeFace);
     } else {

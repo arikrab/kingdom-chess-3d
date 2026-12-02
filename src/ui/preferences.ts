@@ -25,6 +25,8 @@ export interface Preferences {
   orientation: 'auto' | 'portrait' | 'landscape';
   /** Board presentation: the 3D cube or the flat 2D net. */
   viewMode: '3d' | '2d';
+  /** Flip the board (2D and 3D) when playing Black, so black pieces sit at the bottom. */
+  flipAsBlack: boolean;
 }
 
 const STORAGE_KEY = 'kingdoms.preferences.v1';
@@ -105,6 +107,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   showDpad: !COARSE_POINTER,
   orientation: 'auto',
   viewMode: '3d',
+  flipAsBlack: true,
 };
 
 function clampNumber(value: unknown, min: number, max: number, fallback: number): number {
@@ -195,6 +198,8 @@ export function sanitizePreferences(raw: unknown): Preferences {
         ? source.orientation
         : 'auto',
     viewMode: source.viewMode === '2d' ? '2d' : '3d',
+    flipAsBlack:
+      typeof source.flipAsBlack === 'boolean' ? source.flipAsBlack : DEFAULT_PREFERENCES.flipAsBlack,
   };
 }
 

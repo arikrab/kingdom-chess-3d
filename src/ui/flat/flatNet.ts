@@ -185,6 +185,15 @@ export function createFlatNet(options: FlatNetOptions): FlatNet {
   let panLast: { x: number; y: number } | null = null;
   let pinchStartDistance = 0;
   let pinchStartZoom = 1;
+  let pinching = false;
+
+  function setPinching(next: boolean): void {
+    if (pinching === next) return;
+    pinching = next;
+    // Freeze native scrolling for the duration of the pinch so it can't pan
+    // the boards while zooming.
+    scroller.style.overflow = next ? 'hidden' : 'auto';
+  }
 
   function touchDistance(first: Touch, second: Touch): number {
     return Math.hypot(first.clientX - second.clientX, first.clientY - second.clientY);
@@ -199,6 +208,7 @@ export function createFlatNet(options: FlatNetOptions): FlatNet {
         panLast = null;
         pinchStartDistance = touchDistance(a, b);
         pinchStartZoom = zoom;
+        setPinching(true);
         return;
       }
       const first = event.touches[0];
@@ -214,9 +224,19 @@ export function createFlatNet(options: FlatNetOptions): FlatNet {
         event.preventDefault();
         const [a, b] = [event.touches[0], event.touches[1]];
         if (!a || !b || pinchStartDistance <= 0) return;
+        const rect = scroller.getBoundingClientRect();
+        const midX = (a.clientX + b.clientX) / 2 - rect.left;
+        const midY = (a.clientY + b.clientY) / 2 - rect.top;
+        const scrollX = scroller.scrollLeft;
+        const scrollY = scroller.scrollTop;
+        const startZoom = zoom;
         const ratio = touchDistance(a, b) / pinchStartDistance;
         zoom = clamp(pinchStartZoom * Math.pow(ratio, 0.5), ZOOM_MIN, ZOOM_MAX);
         content.style.zoom = String(zoom);
+        // Keep the pinch midpoint anchored so the boards don't drift.
+        const factor = zoom / startZoom;
+        scroller.scrollLeft = (scrollX + midX) * factor - midX;
+        scroller.scrollTop = (scrollY + midY) * factor - midY;
         return;
       }
       if (event.touches.length !== 1 || !panLast) return;
@@ -233,7 +253,15 @@ export function createFlatNet(options: FlatNetOptions): FlatNet {
   element.addEventListener('touchend', () => {
     panLast = null;
     pinchStartDistance = 0;
+    setPinching(false);
   });
+
+  // iOS Safari/WKWebView gesture events can zoom/pan the page on pinch.
+  const blockGesture = (event: Event): void => {
+    event.preventDefault();
+  };
+  element.addEventListener('gesturestart', blockGesture, { passive: false });
+  element.addEventListener('gesturechange', blockGesture, { passive: false });
 
   element.addEventListener('wheel', (event) => {
     if (!event.ctrlKey) return;

@@ -1008,8 +1008,17 @@ body {
   display: none !important;
 }
 
-/* Flat copies: hide cube-only overlays (portals, edge arrows). */
-.flat-board-inner .portal-layer,
+/* Flat copies keep the entry/lock portal indicators; the green edge arrows
+   are cube-only navigation so they stay hidden. */
 .flat-board-inner .edge-indicator {
   display: none !important;
+}
+
+/* Entry indicators + unlock countdown on the flat Top/Bottom copies. */
+.flat-board-inner .portal-layer {
+  display: block !important;
+}
+
+.flat-board-inner .kingdom-unlock {
+  display: flex !important;
 }

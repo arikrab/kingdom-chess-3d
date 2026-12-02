@@ -364,6 +364,8 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
   const activePointers = new Map<number, { x: number; y: number }>();
   let pinchStartDistance = 0;
   let pinchStartZoom = 1;
+  /** Two-finger twist: last angle between the two touches (radians). */
+  let pinchLastAngle = 0;
   let downSquare: Square | null = null;
   let downStartX = 0;
   let downStartY = 0;
@@ -936,6 +938,10 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
       pinchStartDistance =
         first && second ? Math.hypot(first.x - second.x, first.y - second.y) : 0;
       pinchStartZoom = zoom;
+      pinchLastAngle =
+        first && second
+          ? Math.atan2(second.y - first.y, second.x - first.x)
+          : 0;
       event.preventDefault();
       return;
     }
@@ -966,6 +972,18 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
           MAX_ZOOM,
           Math.max(MIN_ZOOM, pinchStartZoom * (distance / pinchStartDistance)),
         );
+        // Two-finger twist = roll the board around the viewing Z axis.
+        const angle = Math.atan2(second.y - first.y, second.x - first.x);
+        let delta = angle - pinchLastAngle;
+        if (delta > Math.PI) delta -= Math.PI * 2;
+        if (delta < -Math.PI) delta += Math.PI * 2;
+        pinchLastAngle = angle;
+        const deg = (delta * 180) / Math.PI;
+        if (Math.abs(deg) > 0.15) {
+          activeFace = null;
+          setAutoRotate(false);
+          screenRotate('Z', deg);
+        }
         applyOrientation(false);
       }
       return;
@@ -1012,7 +1030,10 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
 
   function onPointerUp(event: PointerEvent): void {
     activePointers.delete(event.pointerId);
-    if (activePointers.size < 2) pinchStartDistance = 0;
+    if (activePointers.size < 2) {
+      pinchStartDistance = 0;
+      pinchLastAngle = 0;
+    }
     if (!dragging) {
       if (scene.hasPointerCapture(event.pointerId)) {
         scene.releasePointerCapture(event.pointerId);

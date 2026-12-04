@@ -684,7 +684,7 @@ export function createMenu(options: {
     const flipBlack = checkboxRow(
       'Flip board when playing Black',
       savedPreferences.flipAsBlack,
-      'Turn off to always view the cube from White’s side (2D and 3D).',
+      'Turn off to always view the board from White’s side.',
     );
     const orientationRow = selectRow(
       'Screen orientation',

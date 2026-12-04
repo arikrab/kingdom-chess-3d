@@ -376,6 +376,12 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
   /** Ignores view-button taps while a view change is animating. */
   let viewChangeAt = 0;
   const VIEW_COOLDOWN = 340;
+  /**
+   * The 2D flat-net view is temporarily disabled in the UI. The renderer and
+   * its wiring stay in place (src/ui/flat/*) so it can be continued later —
+   * flip this to `true` to bring the "2D view" button and preference back.
+   */
+  const FLAT_VIEW_ENABLED = false;
   /** Single running layout-follow loop (avoids stacking RAF loops). */
   let layoutRaf: number | null = null;
   /** 2D flat net view (all six boards unfolded). */
@@ -471,7 +477,13 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
   viewModeButton.title = 'Flat net: all six boards unfolded and playable';
   viewModeButton.setAttribute('aria-label', viewModeButton.title);
   viewModeButton.addEventListener('click', () => toggleViewMode());
-  toggleRow.append(autoButton, viewModeButton);
+  if (FLAT_VIEW_ENABLED) {
+    toggleRow.append(autoButton, viewModeButton);
+  } else {
+    // Keep the element (and the flat-net wiring) for later, but out of the HUD.
+    viewModeButton.hidden = true;
+    toggleRow.append(autoButton);
+  }
 
   // 8 corner-view buttons: each shows several kingdoms at once. They are
   // positioned next to the cube's projected left/right edges and follow the
@@ -733,7 +745,12 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
     document.body.classList.toggle('no-edge-arrows', !next.showEdgeArrows);
     document.body.classList.toggle('no-dpad', !next.showDpad);
     void applyOrientationPreference(next.orientation);
-    if (next.viewMode !== (flatMode ? '2d' : '3d')) setViewMode(next.viewMode);
+    if (FLAT_VIEW_ENABLED) {
+      if (next.viewMode !== (flatMode ? '2d' : '3d')) setViewMode(next.viewMode);
+    } else if (flatMode) {
+      // A saved 2D preference from before the view was hidden must not stick.
+      setViewMode('3d');
+    }
     scene.style.setProperty('--arrow-scale', String(next.arrowScale));
     hud.style.setProperty('--corner-scale', String(next.cornerScale));
     const ordered = next.planeOrder

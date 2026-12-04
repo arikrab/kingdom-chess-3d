@@ -25,8 +25,13 @@ export interface Preferences {
   orientation: 'auto' | 'portrait' | 'landscape';
   /** Board presentation: the 3D cube or the flat 2D net. */
   viewMode: '3d' | '2d';
-  /** Flip the board (2D and 3D) when playing Black, so black pieces sit at the bottom. */
+  /**
+   * Advanced: flip the board when playing Black so black pieces sit at the
+   * bottom. Off by default (a 180° roll is disorienting); opt in via settings.
+   */
   flipAsBlack: boolean;
+  /** Stored schema version — used to migrate older defaults (not user-facing). */
+  schemaVersion: number;
 }
 
 const STORAGE_KEY = 'kingdoms.preferences.v1';
@@ -107,7 +112,8 @@ export const DEFAULT_PREFERENCES: Preferences = {
   showDpad: !COARSE_POINTER,
   orientation: 'auto',
   viewMode: '3d',
-  flipAsBlack: true,
+  flipAsBlack: false,
+  schemaVersion: 2,
 };
 
 function clampNumber(value: unknown, min: number, max: number, fallback: number): number {
@@ -151,6 +157,8 @@ export function describeCombo(combo: string): string {
 
 export function sanitizePreferences(raw: unknown): Preferences {
   const source = (raw !== null && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  // v1 shipped `flipAsBlack` defaulting to on; treat those older saves as off.
+  const schemaVersion = typeof source.schemaVersion === 'number' ? source.schemaVersion : 1;
   const rawBindings = (source.bindings !== null && typeof source.bindings === 'object'
     ? source.bindings
     : {}) as Record<string, unknown>;
@@ -199,7 +207,10 @@ export function sanitizePreferences(raw: unknown): Preferences {
         : 'auto',
     viewMode: source.viewMode === '2d' ? '2d' : '3d',
     flipAsBlack:
-      typeof source.flipAsBlack === 'boolean' ? source.flipAsBlack : DEFAULT_PREFERENCES.flipAsBlack,
+      schemaVersion >= 2 && typeof source.flipAsBlack === 'boolean'
+        ? source.flipAsBlack
+        : DEFAULT_PREFERENCES.flipAsBlack,
+    schemaVersion: 2,
   };
 }
 

@@ -257,6 +257,7 @@ export function createMenu(options: {
     orientation: prefs.orientation,
     viewMode: prefs.viewMode,
     flipAsBlack: prefs.flipAsBlack,
+    schemaVersion: prefs.schemaVersion,
   });
   let savedPreferences = clonePreferences(options.initialPreferences);
   let draftPreferences = clonePreferences(options.initialPreferences);

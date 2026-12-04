@@ -137,7 +137,37 @@ export function createGameController(options: {
   undoBtn.dataset.arrange = 'game:undo';
   undoBtn.textContent = '↶ Undo';
   undoBtn.addEventListener('click', () => undo());
-  logHead.append(title, undoBtn);
+
+  // Collapsible move log: on phones the growing list covers the board, so the
+  // header can fold it away. The choice is remembered per device.
+  const MOVE_LOG_COLLAPSED_KEY = 'kingdoms.moveLogCollapsed';
+  const toggleBtn = document.createElement('button');
+  toggleBtn.type = 'button';
+  toggleBtn.className = 'move-log-toggle';
+  const applyCollapsed = (collapsed: boolean): void => {
+    element.classList.toggle('is-collapsed', collapsed);
+    toggleBtn.textContent = collapsed ? '▸' : '▾';
+    toggleBtn.title = collapsed ? 'Expand move log' : 'Collapse move log';
+    toggleBtn.setAttribute('aria-label', toggleBtn.title);
+    toggleBtn.setAttribute('aria-expanded', String(!collapsed));
+  };
+  let logCollapsed = false;
+  try {
+    logCollapsed = window.localStorage.getItem(MOVE_LOG_COLLAPSED_KEY) === '1';
+  } catch {
+    /* storage unavailable */
+  }
+  toggleBtn.addEventListener('click', () => {
+    logCollapsed = !element.classList.contains('is-collapsed');
+    applyCollapsed(logCollapsed);
+    try {
+      window.localStorage.setItem(MOVE_LOG_COLLAPSED_KEY, logCollapsed ? '1' : '0');
+    } catch {
+      /* ignore */
+    }
+  });
+  applyCollapsed(logCollapsed);
+  logHead.append(title, undoBtn, toggleBtn);
   const gameActions = document.createElement('div');
   gameActions.className = 'game-actions';
   const drawBtn = document.createElement('button');

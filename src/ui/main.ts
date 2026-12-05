@@ -38,7 +38,11 @@ const game = createGameController({
   // Lock rule off for the demo so cross-board moves are immediately visible.
   config,
   state: createDemoGame(),
-  onMove: (move) => controls?.highlightPlane(move.to.face),
+  onMove: (move) => {
+    controls?.highlightPlane(move.to.face);
+    // Auto-focus (toggle in the HUD): animate to the board just played.
+    controls?.followMove(move.to.face);
+  },
   onRematch: () => { gameRef?.setTestMode(false); gameRef?.loadState(createDemoGame()); },
   onMainMenu: () => menu?.show(),
   // Double-tap an empty square to lock/focus that kingdom.
@@ -61,6 +65,8 @@ controls = createCubeControls({
   scene: scene.scene,
   onSquareTap: (square) => game.onTap(square),
   onOpenOptions: () => menu?.showOptions(),
+  // Auto-focus orients boards to whoever is on the clock.
+  getActivePlayer: () => game.getState().activePlayer,
 });
 app.appendChild(controls.hud);
 

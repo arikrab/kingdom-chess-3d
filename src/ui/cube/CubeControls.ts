@@ -2,6 +2,7 @@ import { ScreenOrientation } from '@capacitor/screen-orientation';
 import { createFlatNet } from '../flat/flatNet';
 import type { FlatNet } from '../flat/flatNet';
 import { FACE_IDS, SNAP_ROTATIONS, stepCardinal } from '../../engine';
+import type { PlayerColor } from '../../engine';
 import {
   bindingMap,
   comboFromEvent,
@@ -327,6 +328,8 @@ export interface CubeControlsOptions {
   scene: HTMLElement;
   /** Called on a tap (not a drag) on a board square. */
   onSquareTap?: (square: Square) => void;
+  /** Whose turn it is (drives the auto-focus player perspective). */
+  getActivePlayer?: () => PlayerColor;
 }
 
 export interface CubeControls {
@@ -336,6 +339,8 @@ export interface CubeControls {
   resetView(): void;
   /** When true, snapped boards are rotated 180° (Black's perspective). */
   setFlip(flip: boolean): void;
+  /** Auto-focus: animate to the board of the last move (no-op when disabled). */
+  followMove(face: FaceId): void;
   /** Double-tap on an empty square: lock/focus that kingdom (toggle back to the 3D view). */
   focusSquare(square: Square): void;
   /** Apply the options screen's preferences (keys, sizes, button order). */
@@ -359,6 +364,18 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
   let zoom = 1;
   let autoRotate = false;
   let flipped = false;
+  /**
+   * Auto-focus: follow play — orient to the player to move and animate the
+   * cube to the board of the last move. Persisted per device; toggled by the
+   * HUD button.
+   */
+  const AUTO_FOCUS_KEY = 'kingdoms.autoFocus';
+  let autoFocus = true;
+  try {
+    autoFocus = window.localStorage.getItem(AUTO_FOCUS_KEY) !== '0';
+  } catch {
+    /* storage unavailable */
+  }
   let rafId: number | null = null;
   let dragging = false;
   let sliderActive = false;
@@ -472,17 +489,23 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
   const autoButton = makeButton('Auto-rotate');
   autoButton.dataset.arrange = 'auto-rotate';
   autoButton.addEventListener('click', () => setAutoRotate(!autoRotate));
+  const autoFocusButton = makeButton('Auto-focus');
+  autoFocusButton.dataset.arrange = 'auto-focus';
+  autoFocusButton.title = 'Orient to the player to move and animate to the last move';
+  autoFocusButton.setAttribute('aria-label', autoFocusButton.title);
+  autoFocusButton.classList.toggle('is-active', autoFocus);
+  autoFocusButton.addEventListener('click', () => setAutoFocus(!autoFocus));
   const viewModeButton = makeButton('2D view');
   viewModeButton.dataset.arrange = 'view-mode';
   viewModeButton.title = 'Flat net: all six boards unfolded and playable';
   viewModeButton.setAttribute('aria-label', viewModeButton.title);
   viewModeButton.addEventListener('click', () => toggleViewMode());
   if (FLAT_VIEW_ENABLED) {
-    toggleRow.append(autoButton, viewModeButton);
+    toggleRow.append(autoButton, autoFocusButton, viewModeButton);
   } else {
     // Keep the element (and the flat-net wiring) for later, but out of the HUD.
     viewModeButton.hidden = true;
-    toggleRow.append(autoButton);
+    toggleRow.append(autoButton, autoFocusButton);
   }
 
   // 8 corner-view buttons: each shows several kingdoms at once. They are
@@ -837,7 +860,7 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
       ? `transform ${durationMs}ms cubic-bezier(0.22, 0.85, 0.2, 1)`
       : 'none';
     cube.style.transform = mat3ToCss(orientation, zoom);
-    cube.classList.toggle('is-flipped', flipped);
+    cube.classList.toggle('is-flipped', viewFlip());
     updatePieceRolls();
     updateStatus();
     layoutCornerButtons();
@@ -857,7 +880,7 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
     setAutoRotate(false);
     activeFace = null;
     viewChangeAt = performance.now();
-    orientation = flipped ? mat3Mul(rotZ(180), next) : next;
+    orientation = viewFlip() ? mat3Mul(rotZ(180), next) : next;
     applyOrientation(true);
   }
 
@@ -884,25 +907,25 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
       return;
     }
     const base = snapOrientation(face);
-    orientation = flipped ? mat3Mul(rotZ(180), base) : base;
+    orientation = viewFlip() ? mat3Mul(rotZ(180), base) : base;
     applyOrientation(true);
   }
 
   /** The home/3D view in the current perspective (rotated 180° for Black). */
   function homeOrientation(): Mat3 {
-    return flipped ? mat3Mul(rotZ(180), HOME_ORIENTATION) : HOME_ORIENTATION;
+    return viewFlip() ? mat3Mul(rotZ(180), HOME_ORIENTATION) : HOME_ORIENTATION;
   }
 
   function setFlip(flip: boolean): void {
     // The player may prefer to keep White's perspective even as Black.
     const effective = flip && preferences.flipAsBlack;
     if (effective === flipped) {
-      cube.classList.toggle('is-flipped', effective);
+      cube.classList.toggle('is-flipped', viewFlip());
       flatNet?.setFlipped(effective);
       return;
     }
     flipped = effective;
-    cube.classList.toggle('is-flipped', effective);
+    cube.classList.toggle('is-flipped', viewFlip());
     flatNet?.setFlipped(effective);
     if (activeFace) {
       snapTo(activeFace);
@@ -913,6 +936,40 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
       applyOrientation(true);
     }
     updateStatus();
+  }
+
+  /** Effective view flip: follow the player to move when auto-focus is on. */
+  function viewFlip(): boolean {
+    if (!autoFocus) return flipped;
+    return (options.getActivePlayer?.() ?? 'white') === 'black';
+  }
+
+  function setAutoFocus(enabled: boolean): void {
+    if (enabled === autoFocus) return;
+    autoFocus = enabled;
+    autoFocusButton.classList.toggle('is-active', autoFocus);
+    try {
+      window.localStorage.setItem(AUTO_FOCUS_KEY, autoFocus ? '1' : '0');
+    } catch {
+      /* storage unavailable */
+    }
+    updateStatus();
+  }
+
+  /**
+   * Auto-focus on a move: animate the cube to the destination board, seen from
+   * the side of the player who is now to move.
+   */
+  function followMove(face: FaceId): void {
+    if (!autoFocus || flatMode) return;
+    setAutoRotate(false);
+    clearCornerActive();
+    viewChangeAt = performance.now();
+    activeFace = face;
+    focusLock = null;
+    const base = snapOrientation(face);
+    orientation = viewFlip() ? mat3Mul(rotZ(180), base) : base;
+    applyOrientation(true, 420);
   }
 
   let focusLock: FaceId | null = null;
@@ -937,7 +994,7 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
     viewChangeAt = performance.now();
     activeFace = square.face;
     const base = snapOrientation(square.face);
-    orientation = flipped ? mat3Mul(rotZ(180), base) : base;
+    orientation = viewFlip() ? mat3Mul(rotZ(180), base) : base;
     zoom = Math.min(MAX_ZOOM, FOCUS_ZOOM);
     focusLock = square.face;
     applyOrientation(true);
@@ -1374,6 +1431,7 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
     snapTo,
     resetView: showHome,
     setFlip,
+    followMove,
     focusSquare,
     applyPreferences,
     highlightPlane,

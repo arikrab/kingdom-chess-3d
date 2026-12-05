@@ -1,5 +1,5 @@
 import { FACE_IDS } from '../engine';
-import type { FaceId } from '../engine';
+import type { FaceId, PlayerColor } from '../engine';
 import { createCubeControls } from './cube/CubeControls';
 import type { CubeControls } from './cube/CubeControls';
 import { createCubeScene } from './cube/CubeScene';
@@ -32,6 +32,8 @@ const initialPreferences = loadPreferences();
 const config = buildConfig(initialSettings);
 let controls: CubeControls | undefined;
 let gameRef: GameController | undefined;
+/** Bot colour in a solo game; null for hot-seat/demo. */
+let botColor: PlayerColor | null = null;
 let menu: MenuHandle | undefined;
 const game = createGameController({
   cube: scene.cube,
@@ -53,6 +55,7 @@ const game = createGameController({
   },
   // Persist the running game so a reload (or the future app) can resume it.
   onStateChange: (state, bot, testMode) => {
+    botColor = bot ? bot.color : null;
     if (testMode) return;
     void saveGame(state, bot);
   },
@@ -65,8 +68,9 @@ controls = createCubeControls({
   scene: scene.scene,
   onSquareTap: (square) => game.onTap(square),
   onOpenOptions: () => menu?.showOptions(),
-  // Auto-focus orients boards to whoever is on the clock.
+  // Auto-focus keeps the human's perspective and skips the bot's turn.
   getActivePlayer: () => game.getState().activePlayer,
+  getBotColor: () => botColor,
 });
 app.appendChild(controls.hud);
 

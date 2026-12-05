@@ -330,6 +330,8 @@ export interface CubeControlsOptions {
   onSquareTap?: (square: Square) => void;
   /** Whose turn it is (drives the auto-focus player perspective). */
   getActivePlayer?: () => PlayerColor;
+  /** The bot's colour in a solo game (null for hot-seat/demo). */
+  getBotColor?: () => PlayerColor | null;
 }
 
 export interface CubeControls {
@@ -938,10 +940,21 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
     updateStatus();
   }
 
-  /** Effective view flip: follow the player to move when auto-focus is on. */
+  /**
+   * Effective view flip when auto-focus is on: stay on the human player's side
+   * in a solo game (so the board doesn't turn for the bot), otherwise follow
+   * the player to move (hot-seat / demo).
+   */
   function viewFlip(): boolean {
     if (!autoFocus) return flipped;
-    return (options.getActivePlayer?.() ?? 'white') === 'black';
+    const botColor = options.getBotColor?.() ?? null;
+    const player =
+      botColor === null
+        ? (options.getActivePlayer?.() ?? 'white')
+        : botColor === 'white'
+          ? 'black'
+          : 'white';
+    return player === 'black';
   }
 
   function setAutoFocus(enabled: boolean): void {
@@ -962,6 +975,10 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
    */
   function followMove(face: FaceId): void {
     if (!autoFocus || flatMode) return;
+    const botColor = options.getBotColor?.() ?? null;
+    const active = options.getActivePlayer?.() ?? 'white';
+    // No need to swing the board while it's the opponent's turn.
+    if (botColor !== null && active === botColor) return;
     setAutoRotate(false);
     clearCornerActive();
     viewChangeAt = performance.now();

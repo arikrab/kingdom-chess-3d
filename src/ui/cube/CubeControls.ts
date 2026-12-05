@@ -332,6 +332,8 @@ export interface CubeControlsOptions {
   getActivePlayer?: () => PlayerColor;
   /** The bot's colour in a solo game (null for hot-seat/demo). */
   getBotColor?: () => PlayerColor | null;
+  /** Open the in-game menu (resign/draw/back to menu). */
+  onMenu?: () => void;
 }
 
 export interface CubeControls {
@@ -497,17 +499,24 @@ export function createCubeControls(options: CubeControlsOptions): CubeControls {
   autoFocusButton.setAttribute('aria-label', autoFocusButton.title);
   autoFocusButton.classList.toggle('is-active', autoFocus);
   autoFocusButton.addEventListener('click', () => setAutoFocus(!autoFocus));
+  // Touch devices (and iOS, which has no back button) need a visible entry
+  // point to the in-game menu.
+  const menuButton = makeButton('☰ Menu');
+  menuButton.dataset.arrange = 'game:menu';
+  menuButton.title = 'Game menu: resign, draw, back to menu';
+  menuButton.setAttribute('aria-label', menuButton.title);
+  menuButton.addEventListener('click', () => options.onMenu?.());
   const viewModeButton = makeButton('2D view');
   viewModeButton.dataset.arrange = 'view-mode';
   viewModeButton.title = 'Flat net: all six boards unfolded and playable';
   viewModeButton.setAttribute('aria-label', viewModeButton.title);
   viewModeButton.addEventListener('click', () => toggleViewMode());
   if (FLAT_VIEW_ENABLED) {
-    toggleRow.append(autoButton, autoFocusButton, viewModeButton);
+    toggleRow.append(autoButton, autoFocusButton, menuButton, viewModeButton);
   } else {
     // Keep the element (and the flat-net wiring) for later, but out of the HUD.
     viewModeButton.hidden = true;
-    toggleRow.append(autoButton, autoFocusButton);
+    toggleRow.append(autoButton, autoFocusButton, menuButton);
   }
 
   // 8 corner-view buttons: each shows several kingdoms at once. They are

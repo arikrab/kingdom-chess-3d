@@ -40,6 +40,8 @@ export interface MenuHandle {
   hide(): void;
   /** Open the Options screen (key bindings, indicator sizes, button order). */
   showOptions(): void;
+  /** True while the start/pause menu is showing. */
+  isOpen(): boolean;
 }
 
 /**
@@ -863,6 +865,10 @@ export function createMenu(options: {
     root.hidden = true;
   }
 
+  function isOpen(): boolean {
+    return !root.hidden;
+  }
+
   function updateProgress(): void {
     if (!running) return;
     const total = running.scenario.steps.length;
@@ -933,5 +939,5 @@ export function createMenu(options: {
     showTests();
   });
 
-  return { element: root, show: showStart, hide, showOptions };
+  return { element: root, show: showStart, hide, showOptions, isOpen };
 }

@@ -64,6 +64,10 @@ export interface GameController {
   setMode(mode: { bot: { color: PlayerColor; difficulty: BotDifficulty } | null }): void;
   /** Rule-test mode: suppress the "no legal moves" draw overlay for sparse demos. */
   setTestMode(enabled: boolean): void;
+  /** Toggle the in-game menu (Android back button / Escape). */
+  toggleInGameMenu(): void;
+  /** Close the in-game menu (if open). */
+  closeInGameMenu(): void;
   /** Apply new rule settings (takes effect immediately; call before a new game). */
   setConfig(config: GameConfig): void;
   dispose(): void;
@@ -78,6 +82,8 @@ export function createGameController(options: {
   config: GameConfig;
   state: GameState;
   bot?: { color: PlayerColor; difficulty: BotDifficulty } | null;
+  /** Online match: the in-game menu offers only Resign/Draw (no back to menu). */
+  online?: boolean;
   /** Notified after every applied move (used to highlight the last plane). */
   onMove?: (move: Move) => void;
   /** Game-over overlay actions. */
@@ -185,7 +191,53 @@ export function createGameController(options: {
   resignBtn.title = 'Resign the game';
   resignBtn.addEventListener('click', () => requestConfirm('resign'));
   gameActions.append(drawBtn, resignBtn);
-  element.append(logHead, turnBadge, gameActions, list);
+  // The move log stays a pure log book; game actions live in the in-game menu
+  // (Android back button / Escape toggles it instead of leaving the app).
+  element.append(logHead, turnBadge, list);
+
+  const inGameMenu = document.createElement('div');
+  inGameMenu.className = 'in-game-menu';
+  inGameMenu.hidden = true;
+  const inGameCard = document.createElement('div');
+  inGameCard.className = 'in-game-card';
+  const inGameTitle = document.createElement('div');
+  inGameTitle.className = 'in-game-title';
+  inGameTitle.textContent = 'Game menu';
+  const continueBtn = document.createElement('button');
+  continueBtn.type = 'button';
+  continueBtn.className = 'action-btn';
+  continueBtn.textContent = '▶ Continue';
+  continueBtn.addEventListener('click', () => setInGameMenuOpen(false));
+  const backToMenuBtn = document.createElement('button');
+  backToMenuBtn.type = 'button';
+  backToMenuBtn.className = 'action-btn';
+  backToMenuBtn.textContent = '⌂ Back to menu';
+  backToMenuBtn.hidden = options.online === true;
+  backToMenuBtn.addEventListener('click', () => {
+    setInGameMenuOpen(false);
+    options.onMainMenu?.();
+  });
+  inGameCard.append(inGameTitle, continueBtn, gameActions, backToMenuBtn);
+  inGameMenu.append(inGameCard);
+  document.body.append(inGameMenu);
+
+  let inGameMenuOpen = false;
+
+  function setInGameMenuOpen(open: boolean): void {
+    inGameMenuOpen = open;
+    inGameMenu.hidden = !open;
+    if (!open) resetConfirm();
+  }
+
+  function toggleInGameMenu(): void {
+    // Nothing to manage once the result overlay is up.
+    if (isGameOver()) return;
+    setInGameMenuOpen(!inGameMenuOpen);
+  }
+
+  function closeInGameMenu(): void {
+    setInGameMenuOpen(false);
+  }
 
   const promotionBar = document.createElement('div');
   promotionBar.className = 'promotion-bar';
@@ -288,6 +340,7 @@ export function createGameController(options: {
       gameOverEl.hidden = true;
       return;
     }
+    setInGameMenuOpen(false);
     gameOverEl.replaceChildren();
     const card = document.createElement('div');
     card.className = 'game-over-card';
@@ -862,6 +915,7 @@ export function createGameController(options: {
     onTap,
     getState: () => state,
     loadState: (next: GameState) => {
+      closeInGameMenu();
       cancelBot();
       state = next;
       selected = null;
@@ -886,6 +940,7 @@ export function createGameController(options: {
     },
     playMove: (move: Move) => applyAndRender(move),
     setMode: (mode: { bot: { color: PlayerColor; difficulty: BotDifficulty } | null }) => {
+      closeInGameMenu();
       cancelBot();
       bot = mode.bot;
       testMode = false;
@@ -898,6 +953,8 @@ export function createGameController(options: {
       scheduleBot();
       notifyStateChange();
     },
+    toggleInGameMenu,
+    closeInGameMenu,
     setTestMode: (enabled: boolean) => {
       testMode = enabled;
     },

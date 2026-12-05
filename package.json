@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "Kingdoms \u2014 multi-platform Cube Chess. Pure-TS engine + CSS 3D cube UI.",
+  "description": "Kingdoms — multi-platform Cube Chess. Pure-TS engine + CSS 3D cube UI.",
   "license": "UNLICENSED",
   "scripts": {
     "dev": "vite",
@@ -33,6 +33,7 @@
   "dependencies": {
     "@capacitor-community/admob": "^8.5.1",
     "@capacitor/android": "^8.6.3",
+    "@capacitor/app": "^8.1.2",
     "@capacitor/core": "^8.6.3",
     "@capacitor/ios": "^8.6.3",
     "@capacitor/preferences": "^8.0.1",

@@ -1,4 +1,5 @@
 import { FACE_IDS } from '../engine';
+import { App as CapacitorApp } from '@capacitor/app';
 import type { FaceId, PlayerColor } from '../engine';
 import { createCubeControls } from './cube/CubeControls';
 import type { CubeControls } from './cube/CubeControls';
@@ -71,6 +72,7 @@ controls = createCubeControls({
   // Auto-focus keeps the human's perspective and skips the bot's turn.
   getActivePlayer: () => game.getState().activePlayer,
   getBotColor: () => botColor,
+  onMenu: () => game.toggleInGameMenu(),
 });
 app.appendChild(controls.hud);
 
@@ -135,3 +137,22 @@ if (skipMenu) {
 } else {
   menu.show();
 }
+
+// Android hardware back (and Escape on desktop) toggles the in-game menu
+// instead of leaving the app; from the start menu it exits the app.
+function handleBack(): void {
+  if (menu?.isOpen()) {
+    if (isNativeApp()) void CapacitorApp.exitApp();
+    return;
+  }
+  gameRef?.toggleInGameMenu();
+}
+
+if (isNativeApp()) {
+  void CapacitorApp.addListener('backButton', () => handleBack());
+}
+window.addEventListener('keydown', (event) => {
+  if (event.key !== 'Escape') return;
+  event.preventDefault();
+  handleBack();
+});

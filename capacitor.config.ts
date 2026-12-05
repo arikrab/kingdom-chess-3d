@@ -18,7 +18,9 @@ const config: CapacitorConfig = {
     preferredContentMode: 'mobile',
   },
   android: {
-    allowMixedContent: false,
+    // Dev: the app is served from https://localhost but the local game server
+    // speaks plain http on the LAN, so allow mixed content while developing.
+    allowMixedContent: true,
     backgroundColor: '#060a14',
   },
   plugins: {

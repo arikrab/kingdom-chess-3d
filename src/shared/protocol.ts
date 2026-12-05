@@ -137,6 +137,10 @@ export interface GameOverPayload {
   readonly gameId: string;
   readonly winner: PlayerColor | null;
   readonly reason: GameEndReason;
+  /** Final authoritative position (`serializeGameState`). */
+  readonly stateJson?: string;
+  readonly whiteUsername?: string;
+  readonly blackUsername?: string;
   readonly whiteElo?: number;
   readonly blackElo?: number;
   readonly whiteDelta?: number;

@@ -1,0 +1,169 @@
+/* Online lobby, live clocks and the draw-offer banner. */
+
+.online-lobby {
+  position: fixed;
+  inset: 0;
+  z-index: 250;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(4, 8, 16, 0.82);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+.online-lobby[hidden] {
+  display: none !important;
+}
+
+.online-card {
+  width: min(360px, 90vw);
+  padding: 20px;
+  border-radius: 18px;
+  background: rgba(10, 16, 30, 0.97);
+  border: 1px solid rgba(140, 190, 255, 0.35);
+  box-shadow: 0 18px 60px rgba(0, 0, 0, 0.55);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.online-title {
+  font-size: 20px;
+  font-weight: 800;
+}
+
+.online-sub {
+  font-size: 12px;
+  color: #8ea0be;
+}
+
+.online-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #8ea0be;
+}
+
+.online-input,
+.online-select {
+  padding: 9px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(140, 190, 255, 0.35);
+  background: rgba(16, 26, 44, 0.95);
+  color: #dce8ff;
+  font: inherit;
+  font-size: 13px;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.online-status {
+  min-height: 18px;
+  font-size: 12px;
+  color: #b8c8e4;
+  text-align: center;
+}
+
+.online-status.is-error {
+  color: #ff9f9f;
+}
+
+.online-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.online-btn {
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(140, 190, 255, 0.35);
+  background: rgba(20, 34, 56, 0.95);
+  color: #dce8ff;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.online-btn-primary {
+  background: linear-gradient(180deg, #2f6fd0, #2358a8);
+  border-color: #5f9bff;
+  font-weight: 700;
+}
+
+.online-btn[hidden] {
+  display: none !important;
+}
+
+/* Live clocks (online games) */
+.online-bar {
+  position: fixed;
+  top: calc(6px + env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 120;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(8, 14, 26, 0.82);
+  border: 1px solid rgba(140, 190, 255, 0.3);
+  font-size: 12px;
+  color: #cfe0ff;
+}
+
+.online-bar[hidden] {
+  display: none !important;
+}
+
+.online-clock {
+  font-variant-numeric: tabular-nums;
+  padding: 1px 7px;
+  border-radius: 8px;
+  transition: background 120ms ease;
+}
+
+.online-clock.is-active {
+  background: rgba(90, 150, 255, 0.35);
+  color: #fff;
+}
+
+.online-clock.is-low {
+  color: #ff9f9f;
+}
+
+.online-sep {
+  opacity: 0.5;
+}
+
+/* Draw offer banner */
+.draw-offer {
+  position: fixed;
+  bottom: calc(96px + env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: rgba(10, 16, 30, 0.97);
+  border: 1px solid rgba(140, 190, 255, 0.4);
+  color: #dce8ff;
+  font-size: 13px;
+}
+
+.draw-offer[hidden] {
+  display: none !important;
+}
+
+.draw-offer .action-btn {
+  padding: 6px 12px;
+}

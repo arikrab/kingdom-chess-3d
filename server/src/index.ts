@@ -1,4 +1,5 @@
 import Fastify from 'fastify';
+import cors from '@fastify/cors';
 import { Server as SocketServer } from 'socket.io';
 import { ENGINE_VERSION, FACE_IDS } from '../../src/engine';
 import { PROTOCOL_VERSION, TIME_CONTROLS } from '../../src/shared/protocol';
@@ -10,6 +11,8 @@ import { attachSockets } from './socket';
 
 const env = readEnv();
 const app = Fastify({ logger: true });
+// The web client (different origin) calls /guest and the socket.
+await app.register(cors, { origin: true });
 
 const auth = new GuestAuth(env.authSecret);
 const profiles = new Map<string, PublicPlayer>();

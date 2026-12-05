@@ -68,6 +68,13 @@ export interface GameController {
   toggleInGameMenu(): void;
   /** Close the in-game menu (if open). */
   closeInGameMenu(): void;
+  /** Switch between local and server-driven (online) play. */
+  setOnlineMode(mode: { online: boolean; color: PlayerColor | null }): void;
+  /** Apply the server's authoritative state (online). */
+  applyRemoteState(next: GameState, reason?: string): void;
+  /** Online: show/accept-decline UI when the opponent offers a draw. */
+  showDrawOffer(fromName?: string): void;
+  hideDrawOffer(): void;
   /** Apply new rule settings (takes effect immediately; call before a new game). */
   setConfig(config: GameConfig): void;
   dispose(): void;
@@ -84,6 +91,16 @@ export function createGameController(options: {
   bot?: { color: PlayerColor; difficulty: BotDifficulty } | null;
   /** Online match: the in-game menu offers only Resign/Draw (no back to menu). */
   online?: boolean;
+  /** Online: send the chosen move to the server instead of applying it locally. */
+  onMoveRequest?: (move: Move) => void;
+  /** Online: resign request. */
+  onResign?: () => void;
+  /** Online: offer a draw to the opponent. */
+  onDrawOffer?: () => void;
+  /** Online: accept the opponent's draw offer. */
+  onDrawAccept?: () => void;
+  /** Online: decline the opponent's draw offer. */
+  onDrawDecline?: () => void;
   /** Notified after every applied move (used to highlight the last plane). */
   onMove?: (move: Move) => void;
   /** Game-over overlay actions. */
@@ -107,6 +124,9 @@ export function createGameController(options: {
   /** How the current game ended, when it was not a King capture (resign/draw). */
   let resultReason: 'resignation' | 'draw' | null = null;
   let bot: { color: PlayerColor; difficulty: BotDifficulty } | null = options.bot ?? null;
+  let online = options.online === true;
+  /** The local player's colour while online (null = local/hot-seat). */
+  let localColor: PlayerColor | null = null;
   let botThinking = false;
   let gameOverNotified = false;
 
@@ -239,6 +259,73 @@ export function createGameController(options: {
     setInGameMenuOpen(false);
   }
 
+  // Online only: accept/decline the opponent's draw offer.
+  const drawOfferEl = document.createElement('div');
+  drawOfferEl.className = 'draw-offer';
+  drawOfferEl.hidden = true;
+  const drawOfferText = document.createElement('span');
+  drawOfferText.textContent = 'Your opponent offers a draw';
+  const drawAcceptBtn = document.createElement('button');
+  drawAcceptBtn.type = 'button';
+  drawAcceptBtn.className = 'action-btn';
+  drawAcceptBtn.textContent = 'Accept';
+  drawAcceptBtn.addEventListener('click', () => {
+    drawOfferEl.hidden = true;
+    options.onDrawAccept?.();
+  });
+  const drawDeclineBtn = document.createElement('button');
+  drawDeclineBtn.type = 'button';
+  drawDeclineBtn.className = 'action-btn';
+  drawDeclineBtn.textContent = 'Decline';
+  drawDeclineBtn.addEventListener('click', () => {
+    drawOfferEl.hidden = true;
+    options.onDrawDecline?.();
+  });
+  drawOfferEl.append(drawOfferText, drawAcceptBtn, drawDeclineBtn);
+  document.body.append(drawOfferEl);
+
+  function showDrawOffer(fromName = 'Your opponent'): void {
+    drawOfferText.textContent = `${fromName} offers a draw`;
+    drawOfferEl.hidden = false;
+  }
+
+  function hideDrawOffer(): void {
+    drawOfferEl.hidden = true;
+  }
+
+  /** Enable/disable server-driven play (and the in-game menu's back button). */
+  function setOnlineMode(mode: { online: boolean; color: PlayerColor | null }): void {
+    online = mode.online;
+    localColor = mode.color;
+    backToMenuBtn.hidden = online;
+    if (!online) hideDrawOffer();
+  }
+
+  /**
+   * Replace the position with the server's authoritative state (online play).
+   * `reason` is the server's end reason when the game is over.
+   */
+  function applyRemoteState(next: GameState, reason?: string): void {
+    state = next;
+    selected = null;
+    legalMoves = [];
+    lastMove = next.moveHistory[next.moveHistory.length - 1] ?? null;
+    gameOverNotified = false;
+    resultReason = reason === 'resign' ? 'resignation' : reason === 'draw' ? 'draw' : null;
+    rebuildLog();
+    renderPieces();
+    renderKingdomOwners();
+    renderLastMove();
+    renderUnlockCounters();
+    renderKingdomCooldowns();
+    renderPortals();
+    highlight();
+    renderUndo();
+    renderActions();
+    renderTurn();
+    renderGameOver(false);
+  }
+
   const promotionBar = document.createElement('div');
   promotionBar.className = 'promotion-bar';
   promotionBar.hidden = true;
@@ -321,6 +408,10 @@ export function createGameController(options: {
   }
 
   function agreeDrawNow(): void {
+    if (online) {
+      options.onDrawOffer?.();
+      return;
+    }
     if (bot !== null || state.status !== 'PLAYING') return;
     resultReason = 'draw';
     state = agreeDraw(state);
@@ -328,6 +419,10 @@ export function createGameController(options: {
   }
 
   function resignNow(): void {
+    if (online) {
+      options.onResign?.();
+      return;
+    }
     if (state.status !== 'PLAYING') return;
     const resigner = bot !== null ? (bot.color === 'white' ? 'black' : 'white') : state.activePlayer;
     resultReason = 'resignation';
@@ -366,6 +461,7 @@ export function createGameController(options: {
     const actions = document.createElement('div');
     actions.className = 'game-over-actions';
     const rematch = document.createElement('button');
+    rematch.hidden = online;
     rematch.type = 'button';
     rematch.className = 'menu-btn menu-btn-primary menu-btn-small';
     rematch.textContent = 'Rematch';
@@ -484,7 +580,12 @@ export function createGameController(options: {
       btn.append(glyph, name);
       btn.addEventListener('click', () => {
         promotionBar.hidden = true;
-        applyAndRender({ ...move, promotion: choice.type });
+        const promoted = { ...move, promotion: choice.type };
+        if (online) {
+          options.onMoveRequest?.(promoted);
+          return;
+        }
+        applyAndRender(promoted);
       });
       row.append(btn);
     }
@@ -876,10 +977,18 @@ export function createGameController(options: {
       lastEmptyTap = null;
     }
     if (bot && state.activePlayer === bot.color) return;
+    if (online && localColor !== null && state.activePlayer !== localColor) return;
     const move = legalMoves.find((m) => sameSquare(m.to, square));
     if (move) {
       if (move.promotion !== undefined) {
         showPromotionBar(move);
+        return;
+      }
+      if (online) {
+        selected = null;
+        legalMoves = [];
+        highlight();
+        options.onMoveRequest?.(move);
         return;
       }
       applyAndRender(move);
@@ -955,6 +1064,10 @@ export function createGameController(options: {
     },
     toggleInGameMenu,
     closeInGameMenu,
+    setOnlineMode,
+    applyRemoteState,
+    showDrawOffer,
+    hideDrawOffer,
     setTestMode: (enabled: boolean) => {
       testMode = enabled;
     },

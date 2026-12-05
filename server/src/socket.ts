@@ -111,6 +111,7 @@ export function attachSockets(deps: SocketDeps): SocketHandle {
       gameId: room.id,
       winner: ended.winner,
       reason: ended.reason,
+      stateJson: serializeGameState(room.session.state),
       ...(whiteElo !== undefined ? { whiteElo } : {}),
       ...(blackElo !== undefined ? { blackElo } : {}),
     });
@@ -303,8 +304,20 @@ export function attachSockets(deps: SocketDeps): SocketHandle {
   }
 
   function pollTicks(): void {
-    for (const { room, ended } of deps.rooms.tick(Date.now())) {
+    const now = Date.now();
+    for (const { room, ended } of deps.rooms.tick(now)) {
       broadcastOver(room, ended);
+    }
+    // Keep the clocks live for every running game.
+    for (const room of deps.rooms.allRooms()) {
+      if (room.session.status !== 'playing') continue;
+      const clock: GameClockPayload = {
+        gameId: room.id,
+        ply: room.session.state.moveHistory.length,
+        whiteMs: remainingMs(room.session, 'white', now),
+        blackMs: remainingMs(room.session, 'black', now),
+      };
+      deps.io.to(roomChannel(room.id)).emit(EVENTS.gameClock, clock);
     }
   }
 

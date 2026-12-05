@@ -65,6 +65,8 @@ export function createMenu(options: {
   /** Save/resume: does a running game exist, and how to restore it. */
   hasSavedGame: () => Promise<boolean>;
   onContinue: () => void;
+  /** Open the online lobby. */
+  onPlayOnline: () => void;
 }): MenuHandle {
   const { game, config, snapTo, resetView, setFlip, newGame } = options;
   let activeConfig: GameConfig = config;
@@ -87,8 +89,8 @@ export function createMenu(options: {
   const rulesBtn = el('button', 'menu-btn', '📖  How to play');
   const settingsBtn = el('button', 'menu-btn', '⚙  Rules & settings');
   const optionsBtn = el('button', 'menu-btn', '🎛  Options & keys');
-  const multiBtn = el('button', 'menu-btn', '🌐  Multiplayer (soon)');
-  multiBtn.disabled = true;
+  const multiBtn = el('button', 'menu-btn', '🌐  Play online');
+  multiBtn.addEventListener('click', () => options.onPlayOnline());
   actions.append(continueBtn, twoPlayerBtn, botBtn, testBtn, rulesBtn, settingsBtn);
   if (supportsOptionsUi()) actions.append(optionsBtn);
   actions.append(multiBtn);
